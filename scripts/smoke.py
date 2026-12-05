@@ -265,8 +265,8 @@ def main():
         print("  ok  boot log (dmesg)")
 
         if not args.no_shots:
-            serial.send("splash 4\n")
-            time.sleep(0.5)     # let the command echo and splash start
+            serial.send("splash 8\n")
+            time.sleep(1.5)     # let the complete frame render before capture
             mark = serial.mark()
             monitor.screendump(os.path.join(shots, "splash.ppm"))
             serial.send("x")    # any key skips the splash

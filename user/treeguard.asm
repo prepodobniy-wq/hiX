@@ -39,7 +39,7 @@ _start:
 	mov	dword [guard_x], 39
 	mov	dword [goblin_x], 12
 	mov	dword [goblin_y], TOP_ROW
-	mov	dword [lives], 3
+	mov	dword [lives], 9
 	mov	dword [score], 0
 	call	draw_static
 	call	draw_status
@@ -108,6 +108,13 @@ _start:
 	mov	ecx, over_msg
 	mov	edx, over_msg_len
 	call	write_buf
+	; Do not leave the shell blocked forever if the terminal input has
+	; already been consumed during the transition to game-over.
+	mov	eax, SYS_ioctl
+	xor	ebx, ebx
+	mov	ecx, TTY_SETTIMEOUT
+	mov	edx, 1000
+	int	0x80
 	mov	eax, SYS_read
 	xor	ebx, ebx
 	mov	ecx, key
@@ -386,7 +393,6 @@ screen:
 	db '|                                                                          |', 10
 	db '|                                                                          |', 10
 	db '+--------------------------------------------------------------------------+', 10
-	db 27, '[23;1H', 27, '[1;37mLIVES: ', 27, '[0m'
 status:
 	db 27, '[23;1H', 27, '[1;37mLIVES: ', 27, '[0m'
 status_len equ $ - status
