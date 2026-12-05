@@ -18,13 +18,13 @@ Current release: **1.0.3**.
 | Boot splash | Desktop |
 |---|---|
 | ![hix splash](docs/screenshots/splash.png) | ![hix desktop](docs/screenshots/desktop.png) |
-| Shell and snowfall | Treeguard |
-| ![hix shell](docs/screenshots/shell.png) | ![hix treeguard](docs/screenshots/treeguard.png) |
+| Shell and snowfall | Graphite desktop |
+| ![hix shell](docs/screenshots/shell.png) | ![hix desktop](docs/screenshots/desktop.png) |
 | Chess | Animated demo |
 | ![hix chess](docs/screenshots/chess.png) | ![hix demo](docs/screenshots/hix-demo.gif) |
 
-The splash, shell, and treeguard frames come directly from QEMU. Desktop and
-chess frames come from deterministic host tests.
+The splash and shell frames come directly from QEMU. Desktop and chess frames
+come from deterministic host tests.
 
 ## Build and run
 
