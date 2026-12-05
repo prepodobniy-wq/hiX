@@ -1,3 +1,5 @@
+![hiX Special Edition](docs/screenshots/readme-banners/hix-special-holiday.gif)
+
 # hix — hi is not unix
 
 hix is a small educational i386 kernel written in freestanding C and basic
