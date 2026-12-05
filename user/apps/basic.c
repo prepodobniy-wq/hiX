@@ -402,7 +402,7 @@ static int load_program(const char *path)
 
 static void help(void)
 {
-	hx_puts("Commands: LIST NEW RUN SAVE LOAD HELP BYE\n"
+	hx_puts("Commands: LIST NEW RUN SAVE LOAD HELP BYE/QUIT/Q\n"
 		"Lines: 10 PRINT \"HELLO\" | 20 GOTO 10\n"
 		"Statements: PRINT, LET, IF ... THEN, GOTO, END\n");
 }
@@ -439,7 +439,8 @@ int main(int argc, char **argv)
 			run_program();
 		} else if (word_is(p, "HELP")) {
 			help();
-		} else if (word_is(p, "BYE") || word_is(p, "EXIT")) {
+		} else if (word_is(p, "BYE") || word_is(p, "EXIT") ||
+			   word_is(p, "QUIT") || word_is(p, "Q")) {
 			break;
 		} else if (word_is(p, "SAVE")) {
 			p += 4;
