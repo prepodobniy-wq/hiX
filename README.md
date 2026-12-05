@@ -80,11 +80,15 @@ Useful shell commands include:
     ls, cd, pwd, cat, mkdir, rm, cp, mv, wc, head, grep
     ps, top, free, mem, devtree, irqs, dmesg, sysctl
     run, progs, games, install, demo
-    desk, gfx, crypto, screensaver, treeguard
+    basic, desk, gfx, crypto, screensaver, treeguard
     date, uptime, uname, sleep, reboot, halt, exit
 
 `treeguard` is the native assembly holiday game. Use `a` and `d` to protect
 the tree and gifts from the falling goblin; press `q` to quit.
+
+`basic` starts a small Commodore-style BASIC workbench in the TTY. It supports
+line-numbered programs, `PRINT`, integer variables, `IF`/`THEN`, `GOTO`,
+`RUN`, `LIST`, and HIXFS-backed `SAVE`/`LOAD`.
 
 ## Graphics and desktop
 

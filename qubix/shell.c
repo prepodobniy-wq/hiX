@@ -1334,7 +1334,7 @@ static int cmd_help(int argc, char **argv)
 	       " Shell  : help set unset history progs run ipc demo clear sleep true false\n"
 	       " Video  : desk gfx fps splash screensaver\n"
 	       " Power  : crash panic reboot halt exit\n"
-	       " Apps   : hub files notes calc clock sysinfo tasks term\n"
+	       " Apps   : basic hub files notes calc clock sysinfo tasks term\n"
 	       "          mines reversi snake bricks chess\n"
 	       "------------------------------------------------------------------------\n"
 	       " Keys   : Tab complete | Up/Dn history | Ctrl-L clear | ; && || #comm\n");
