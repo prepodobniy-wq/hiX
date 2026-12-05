@@ -1,217 +1,138 @@
 # hix — hi is not unix
 
-Гибридное ядро для i386, выросшее из вашего hi-Kernel 0.1.0. Ядро разделено на
-слои со своими именами, код оформлен по Linux coding style. Версия: **1.0.3**.
+hix is a small educational i386 kernel written in freestanding C and basic
+x86 assembly. It combines aether tasks and memory management, qubix processes
+and shell services, steel text/pixel graphics, and the desk environment.
+Current release: **1.0.3**.
 
-| Имя | Роль | Где |
+| Layer | Responsibility | Source |
 |---|---|---|
-| **hix** | всё ядро целиком: загрузка, прерывания, printk, panic, драйверы | `arch/` `kernel/` `drivers/` `lib/` |
-| **aether** | задачи, потоки, планировщик, порты и IPC, память | `aether/` |
-| **qubix** | процессы, системные вызовы, VFS, tty, шелл | `qubix/` |
-| **steel** | поверхности, холсты, композитор, консоль, пиксельный режим | `steel/` |
-| **desk** | рабочий стол и программы (процесс qubix) | `apps/` `include/desk/` |
+| **hix** | Boot, interrupts, drivers, panic, printk, and libraries | `arch/`, `kernel/`, `drivers/`, `lib/` |
+| **aether** | Tasks, scheduler, IPC, virtual memory, and heap | `aether/` |
+| **qubix** | Processes, syscalls, VFS, tty, and shell | `qubix/` |
+| **steel** | Console, surfaces, compositor, and pixel mode | `steel/` |
+| **desk** | Desktop applications and games | `apps/`, `include/desk/` |
 
-## Как это выглядит
+## Screenshots
 
-| Стартовый экран | Рабочий стол |
+| Boot splash | Desktop |
 |---|---|
-| ![splash](docs/screenshots/splash.png) | ![desktop](docs/screenshots/desktop.png) |
-| **Скринсейвер** | **Шахматы** |
-| ![clock](docs/screenshots/screensaver-clock.png) | ![chess](docs/screenshots/chess.png) |
+| ![hix splash](docs/screenshots/splash.png) | ![hix desktop](docs/screenshots/desktop.png) |
+| Shell and snowfall | Chess |
+| ![hix shell](docs/screenshots/shell.png) | ![hix chess](docs/screenshots/chess.png) |
 
-Снимки сделаны с 1.0.3: splash, шелл и скринсейвер — из QEMU (COM1-сценарий
-`scripts/smoke.py`), рабочий стол и шахматы — точный пиксельный кадр
-`tests/test_desk` (`make shots`).
+The splash, shell, and screensaver frames come directly from QEMU. Desktop
+and chess frames come from deterministic host tests. The animated overview is
+available as ![hix demo](docs/screenshots/hix-demo.gif).
 
-## Сборка и запуск
+## Build and run
 
-    make              # build/hix.elf (+ build/hix.iso, если есть grub-mkrescue)
-    make run          # QEMU напрямую, без GRUB:  qemu-system-i386 -kernel
-    make run-serial   # то же + полноценная консоль COM1 в вашем терминале
-    make run-iso      # через GRUB
-    make config       # показать config/hix.conf (загрузка, графика, скринсейвер)
-    make test         # хост-тесты (в т.ч. шахматный движок с perft)
-    make check        # стиль + проверка multiboot-заголовка
-    make strict       # сборка с -Werror
-    make verify       # стиль, тесты и Multiboot — перед релизом
-    make smoke        # загрузка в QEMU и проверки через COM1
-    make gfxcheck     # desk под -vga std/vmware/cirrus: настоящие пиксели
-    make release      # строгая сборка + verify + smoke + dist/ с SHA256SUMS
-    make shots        # кадры десктопа в PNG (build/shots)
-    make demo         # собрать и запустить встроенный построчный показ
-    make version      # версия из include/hix/version.h
+    make              # build build/hix.elf and, when available, the ISO
+    make run          # boot directly with QEMU
+    make run-serial   # boot QEMU with an interactive COM1 console
+    make run-iso      # boot through GRUB
+    make test         # host tests
+    make check        # style and Multiboot checks
+    make strict       # build with -Werror
+    make verify       # host tests and release checks
+    make smoke        # QEMU boot and COM1 checks
+    make gfxcheck     # test std, VMware, and VGA fallback graphics
+    make shots        # render deterministic desktop frames
+    make demo         # build and launch the integrated demo
+    make version      # print the release version
 
-Нужны: gcc (с -m32), nasm, ld; для ISO — grub-mkrescue + xorriso; для
-запуска — QEMU.
+Required tools are gcc with 32-bit support, nasm, ld, and QEMU. GRUB and
+xorriso are additionally required for an ISO image.
 
-Глобальный режим desktop задаётся в `config/hix.conf`: `graphics = pixel`
-оставляет лёгкий cell/VGA-вид, а `graphics = platinum` включает текущий
-пиксельный Platinum-рендерер. Изменение применяется после `make` и следующей
-загрузки; `scripts/hixctl graphics pixel|platinum` меняет параметр без ручного
-редактирования.
+The desktop mode is selected in `config/hix.conf`:
+`graphics = pixel` selects the lightweight cell renderer, while
+`graphics = platinum` selects the current pixel desktop. The setting applies
+after a rebuild and reboot.
 
-Для внешних ring 3-программ добавлены низкоуровневый ATA PIO-слой и
-журналируемое монтирование собственного дискового формата HIXFS.
-QEMU-диск подключается без изменения Makefile:
-`QEMU_DISK=/tmp/hix.img make run-serial`. Игры собираются на host и пакуются
-на диск, например:
-`python3 scripts/mkfs.py /tmp/hix.img --add game.elf:game`, после чего в shell
-доступны через `ls /games` и `run game`. Уже загруженную в `/bin` программу
-можно установить на постоянный диск командой `install /bin/primes game`;
-две копии метаданных и recovery-журнал сохраняют её после перезагрузки.
-Для демонстрации всё объединено в один запуск:
-`scripts/run_qemu --add game.elf:game` или просто `make demo`.
-Полный список пакетов и разбор ошибок — [docs/INSTALL.md](docs/INSTALL.md).
+## Persistent storage and external programs
 
-## Релизы
+hix includes an ATA PIO layer and the journaled HIXFS disk format. Host-built
+ring 3 ELF programs can be added to a QEMU disk:
 
-Версия хранится только в `include/hix/version.h` (`make version`). Релиз
-`1.0.3` — чистый C-релиз с построчным demo-сценарием и QEMU-проверкой; что
-изменилось — в [docs/CHANGELOG.md](docs/CHANGELOG.md). `make release` собирает
-строгий C-билд и ISO, прогоняет `verify` и QEMU smoke, затем
-кладёт в `dist/hix-<версия>/` ядро, ISO, документацию, логи и `BUILD-INFO`,
-рядом — исходники и `SHA256SUMS`. Процесс тега и публикации описан в
-[docs/RELEASE.md](docs/RELEASE.md), схема версий — в
-[docs/VERSIONING.md](docs/VERSIONING.md).
+    python3 scripts/mkfs.py /tmp/hix.img --add game.elf:game
+    QEMU_DISK=/tmp/hix.img make run-serial
 
-## Языки
+Inside the shell, use `ls /games` and `run game`. Programs already present in
+`/bin` can be installed persistently with:
 
-Весь production-код hix, включая chess, steel и Gantry, написан на чистом C;
-архитектурный минимум ассемблера — базовые x86-файлы в `arch/x86/`.
-Python используется только для автоматизации: `scripts/genfont.py`, `scripts/genicons.py`
-(генераторы данных), `scripts/shots.py` (`make shots`: кадры десктопа в PNG),
-`scripts/screenshot.py` (проверка кадров и QEMU-захват).
+    install /bin/primes game
 
-## Загрузка и настройка
+The unified runner supports `scripts/run_qemu --add game.elf:game`.
 
-Стартовый экран (`qubix/splash.c`) показывает логотип, большие часы UTC, дату,
-RAM, состояние C-криптомодуля и небольшой прогресс-бар; любая клавиша его
-пропускает. После этого `init` запускает `sh` с компактной шапкой, а не с
-потоком отладочных сообщений. `quiet = on` убирает info/notice из VGA, оставляя
-их в `dmesg` и на COM1.
+## Boot and shell
 
-Всё настраивается из хоста через `config/hix.conf` и bash-скрипт
-`scripts/hixctl`:
+The splash shows the logo, UTC clock, date, memory, crypto status, and a
+progress bar. Press any key to skip it. The shell provides line editing,
+history, completion, variables, quotes, command lists, redirection, and
+seasonal snowfall that avoids occupied console cells.
+
+Useful shell commands include:
+
+    help
+    ls, cd, pwd, cat, mkdir, rm, cp, mv, wc, head, grep
+    ps, top, free, mem, devtree, irqs, dmesg, sysctl
+    run, progs, games, install, demo
+    desk, gfx, crypto, screensaver, treeguard
+    date, uptime, uname, sleep, reboot, halt, exit
+
+`treeguard` is the native assembly holiday game. Use `a` and `d` to protect
+the tree and gifts from the falling goblin; press `q` to quit.
+
+## Graphics and desktop
+
+With Bochs VBE or VMware SVGA, steel provides a 1024x768x32 pixel surface,
+smooth text, a pixel cursor, alpha-blended canvases, and rounded controls.
+Without a pixel adapter the system remains fully usable in 80x25 text mode.
+
+The `desk` command starts the desktop. It includes Files, Notes, Calculator,
+Clock, System Info, Task List, Term, Minefield, Reversi, Snake, Bricks, and
+Chess. `desk chess` opens the chess application directly.
+
+Applications use the public USDK graphics ABI through
+`STEEL_CTL_CLIENT_SET`, `STEEL_CTL_CLIENT_DIRTY`, and related calls.
+
+## Configuration
+
+Use `config/hix.conf` or the host helper:
 
     scripts/hixctl show
     scripts/hixctl splash on|off|seconds N
     scripts/hixctl quiet on|off
+    scripts/hixctl graphics pixel|platinum
     scripts/hixctl screensaver stars|matrix|clock|blank
     scripts/hixctl screensaver timeout N
-    scripts/hixctl build | run --serial | check | reset | doctor
 
-`make` сам генерирует `build/hixconfig.h` из `config/hix.conf`, поэтому
-отдельный генератор запускать не обязательно. Подробности и рецепты —
-[docs/BOOT.md](docs/BOOT.md).
-
-Значения можно перекрыть на один запуск, без пересборки:
+Per-boot overrides can be passed with QEMU:
 
     qemu-system-i386 -m 128M -kernel build/hix.elf \
-        -append 'hix.splash=4 hix.quiet=0 hix.screensaver=matrix hix.timeout=60'
+        -append 'hix.splash=4 hix.quiet=0 hix.screensaver=matrix'
 
-`hix.safe=1` выключает splash, quiet и скринсейвер; `sysctl hix.boot` и
-`sysctl kern.cmdline` показывают принятые значения. COM1 — полноценная
-консоль, а не только лог: `make run-serial` позволяет вводить команды, а в
-GRUB-меню есть отдельный пункт `serial console`.
+## Release and documentation
 
-Скринсейверы (`stars`, `matrix`, `clock`, `blank`) — обычные qprog-программы:
-запускаются вручную командой `screensaver NAME` или сами после
-`screensaver_timeout` секунд простоя; любая клавиша возвращает в шелл и
-сохраняет недопечатанную строку. Гостевого bash нет — qubix использует свой
-шелл, поэтому bash-слой живёт на хосте.
+The release number is stored in `include/hix/version.h` and printed by
+`make version`. `make release` performs the strict build, host verification,
+QEMU smoke test, packaging, and SHA256 generation.
 
-## Графика (steel)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Boot and configuration](docs/BOOT.md)
+- [Installation](docs/INSTALL.md)
+- [SDK](docs/SDK.md)
+- [Crypto ABI](docs/CRYPTO.md)
+- [Release process](docs/RELEASE.md)
+- [Versioning](docs/VERSIONING.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
 
-Если ядро находит **Bochs VBE** (QEMU с `-vga std`, это значение по
-умолчанию; также Bochs и VirtualBox) или **VMware SVGA II** (VMware
-Workstation/Fusion/ESXi и QEMU с `-vga vmware`), steel переключается в
-**1024x768x32**: гладкий шрифт, пиксельный курсор мыши, холсты с
-альфа-смешиванием, скруглённые прямоугольники. При выходе из desk текстовый
-режим программируется заново (регистры VGA и шрифт). В полноэкранном QEMU
-картинка иногда растягивается — это масштабирование окна самим QEMU,
-помогает повторный вход/выход из fullscreen или `-display sdl` /
-`-display gtk,zoom-to-fit=off`. На другом железе остаётся обычный текстовый
-режим 80x25 — всё работает и там, только без пиксельных программ. Адаптер
-виден в `sysctl hw.display` (`bochs vbe`, `vmware svga` или `vga text`).
+## Language policy
 
-Рабочий стол по-прежнему говорит клетками 80x25; «дырки» в сетке клеток
-показывают пиксельные холсты программ, поэтому окна перекрываются как обычно.
-Программа регистрирует холст через `steelctl(STEEL_CTL_CLIENT_SET)` и сообщает
-об изменениях через `STEEL_CTL_CLIENT_DIRTY`.
+Production code is C plus basic x86 assembly. Python and shell are host-side
+automation tools. C++ and Rust are not required to build or run hix.
 
-### Тема Graphite Workstation
+## License
 
-В пиксельном режиме клетки с ролью (заголовок окна, рамка, кнопка, иконка …)
-рисует тема, а не шрифт: графитовые окна с холодными bevel-границами,
-бирюзовым акцентом, закруглёнными кнопками, 48x48 иконками и обоями. Окна
-пока выровнены по сетке клеток
-(12x28 пикселей); пиксельная раскладка окон и виджеты — следующая задача.
-
-## Рабочий стол (desk)
-
-В шелле команда `desk` включает рабочий стол: Hub с группами Main и Games,
-окна с меню, перетаскивание, сворачивание, двойной клик по иконке, Alt+Tab,
-Alt+F4. Нужна PS/2-мышь (в QEMU есть); клавиатура работает всегда.
-
-| Программа | Что это |
-|---|---|
-| Files, Notes | файлы qubix-VFS: просмотр, правка, сохранение |
-| Calculator, Clock | калькулятор (слева направо), часы по RTC |
-| System Info, Task List | данные `sysctl` и список процессов |
-| Term | командная строка внутри окна |
-| Minefield, Reversi, Snake, Bricks | игры; правила отделены от окон (`include/desk/games.h`) |
-| **Chess** | шахматы в пиксельном режиме, см. ниже |
-
-`desk chess` (или просто `chess` в шелле) открывает стол сразу с шахматами.
-
-### Chess
-
-Движок (`apps/chess_rules.c`): полные правила — рокировка, взятие на проходе,
-превращение, мат, пат, троекратное повторение, правило 50 ходов, недостаток
-материала; проверен счётом `perft`. Игрок против компьютера (4 уровня:
-альфа-бета с форсированным поиском) или вдвоём за одним экраном.
-
-Интерфейс: доска 8x8 с подсветкой последнего хода и точками возможных ходов,
-перетаскивание фигур мышью или клик-клик, выбор фигуры при превращении,
-анимация хода, шкала оценки, карточки игроков с часами, запись партии в
-алгебраической нотации, кнопки New Game / Undo / Flip, меню Game / Play / Help.
-
-## Шелл
-
-![Шелл hix](docs/screenshots/shell.png)
-
-Строка редактируется на месте (стрелки, Home/End, Ctrl-A/E/K/U/W/L), есть
-история (↑/↓), Tab-дополнение команд и путей, переменные (`set X=1`, `$X`,
-`$?`), кавычки, `;`, перенаправление `>` и `>>`, текущий каталог.
-
-`help` · `ls [-l]` `cd` `pwd` `cat` `echo` `mkdir` `rm` `touch` `cp` `mv` `wc`
-`head` `grep` · `ps` `top` `free` `mem` `devtree` `irqs` `dmesg` `sysctl` ·
-`set` `unset` `history` · `run` `progs` `ipc` `desk` `gfx` `crypto`
-`demo` `splash` `screensaver` · `date` `uptime`
-`uname` `sleep` · `crash` `panic` `reboot` `halt` `exit`.
-
-`kill PID` завершает процесс на ближайшем системном вызове; pid 0 и 1
-защищены. У потоков ядра отмены по-прежнему нет.
-
-## Важно
-
-Сборка проверена на хосте (тесты, `-Werror`, разбор ELF/multiboot, снимки
-пиксельного вывода), а `build/hix.elf` загружался в QEMU через `-kernel`:
-ядро доходит до `boot complete, starting the scheduler`, C-криптомодуль
-проходит self-test, команды `crypto` и `cryptotest` работают. `make smoke`
-автоматически проверяет загрузку, splash, `uname`, `crypto`, `kitinfo`,
-`lsbin`, `fstest`, `cryptotest`, `hixfetch`, скринсейвер и `halt`;
-`make gfxcheck` дополнительно запускает desk под QEMU с `-vga std`,
-`-vga vmware` и `-vga cirrus` и проверяет настоящий экран: пиксельные кадры,
-перерисовку после F9 и возврат в текстовый режим. Полный набор сценариев
-рабочего стола в QEMU по-прежнему не прогоняется. Если ядро
-не стартует, пришлите вывод `make run-serial` или `build/smoke/serial.log`.
-
-Установка: [docs/INSTALL.md](docs/INSTALL.md), архитектура:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), стиль:
-[docs/CODING-STYLE.md](docs/CODING-STYLE.md), загрузка и кастомизация:
-[docs/BOOT.md](docs/BOOT.md), SDK: [docs/SDK.md](docs/SDK.md), криптография и
-C: [docs/CRYPTO.md](docs/CRYPTO.md), релизы:
-[docs/RELEASE.md](docs/RELEASE.md), версии:
-[docs/VERSIONING.md](docs/VERSIONING.md), авторы и шрифты:
-[docs/CREDITS.md](docs/CREDITS.md), история: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+hix is released under [GPL-2.0-only](LICENSE).

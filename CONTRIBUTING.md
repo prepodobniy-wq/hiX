@@ -1,70 +1,69 @@
-# Как участвовать в hix
+# Contributing to hix
 
-Спасибо, что смотрите на hix. Проект небольшой и намеренно честный: лучше
-небольшой работающий код с тестом, чем большая недоделанная подсистема.
+Thank you for looking at hix. The project is intentionally small and honest:
+prefer a small working change with a test over a large unfinished subsystem.
 
-## Прежде чем менять код
+## Before changing code
 
-- Прочитайте [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) и
+- Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
   [docs/CODING-STYLE.md](docs/CODING-STYLE.md).
-- Для загрузки, splash и скринсейверов — [docs/BOOT.md](docs/BOOT.md).
-- Для ring 3 и SDK — [docs/SDK.md](docs/SDK.md).
-- Для Rust-модуля и `SYS_crypto` — [docs/CRYPTO.md](docs/CRYPTO.md).
+- For boot, splash, and screensavers, read [docs/BOOT.md](docs/BOOT.md).
+- For ring 3 programs and the SDK, read [docs/SDK.md](docs/SDK.md).
+- For the C crypto ABI, read [docs/CRYPTO.md](docs/CRYPTO.md).
 
-## Сборка и проверка
+## Build and verification
 
-    make                 # обычная сборка
-    make strict          # -Werror, чистая сборка
-    make test            # хостовые тесты
-    make verify          # всё: стиль, Multiboot, тесты, Rust, crypto, кадры
-    make smoke           # загрузка в QEMU через COM1
+    make                 # normal build
+    make strict          # -Werror build
+    make test            # host tests
+    make verify          # style, Multiboot, and host tests
+    make smoke           # QEMU boot and COM1 checks
 
-Перед PR прогоните хотя бы `make verify`; если меняется загрузка или
-syscall — ещё и `python3 scripts/smoke.py --require-rust`.
+Before a pull request, run at least `make verify`. If the change affects boot
+or syscalls, also run `make smoke`.
 
-## Стиль
+## Style
 
-- C11 для ядра, без libc; табы, Linux coding style, строки до 100 колонок
-  (лучше 80), `// SPDX-License-Identifier: GPL-2.0-only` в начале файла.
-- C++ только для слоёв выше ядра, без исключений, RTTI и стандартной
-  библиотеки. Ядро hix остаётся на C.
-- Rust — только за C ABI (`include/hix/*abi.h`), `no_std`, без аллокаций.
-- Python и bash — инструменты хоста; в ring 0 они не попадают.
-- Новый номер версии не добавляйте в код, Makefile или тесты: только
-  `include/hix/version.h`. README и заметки о выпуске могут упоминать
-  текущий релиз, но перед тегом сверяйте его с `make version`.
+- Kernel code is freestanding C11; use tabs, Linux kernel style, and lines
+  under 100 columns where practical.
+- Every source file starts with `SPDX-License-Identifier: GPL-2.0-only`.
+- The production language set is C plus basic x86 assembly. C++ and Rust are
+  not part of the build.
+- Python and shell are host-side tools only; they never run in ring 0.
+- Keep the release number only in `include/hix/version.h`; verify it with
+  `make version`.
 
-`make check` проверяет табы, хвостовые пробелы, длину строк и SPDX. Если
-правило можно проверить механически, лучше добавить проверку, чем абзац в
-документации.
+`make check` verifies indentation, trailing whitespace, line length, SPDX
+headers, and the Multiboot header. Prefer a mechanical check over a prose rule
+when a rule can be automated.
 
-## Тесты
+## Tests
 
-- Логика ядра и библиотек — в `tests/` (хост, `-DHIX_HOST_TEST`).
-- Новый syscall ring 3 — тест в `tests/test_uspace.c` или `test_sdk.c`.
-- Новый qprog/шелл — тест в `tests/test_shell.c` или `test_desk.c`.
-- Кадры пиксельного вывода — `make shots` и `make shots-golden` (только если
-  изменение внешнего вида намеренное).
-- Rust — `make rust-test` и `make crypto-test`.
+- Kernel and library logic belongs in `tests/` with `-DHIX_HOST_TEST`.
+- New ring 3 syscalls need coverage in `tests/test_uspace.c` or
+  `tests/test_sdk.c`.
+- New qprog or shell behavior belongs in `tests/test_shell.c` or
+  `tests/test_desk.c`.
+- Intentional graphics changes should refresh the frames with `make shots`.
 
-## Коммиты и PR
+## Commits and pull requests
 
-- Один коммит — одна причина изменения. Сообщение в повелительном
-  наклонении, коротко: `qubix: fix GANTRY_LOOKUP argument`.
-- Не смешивайте рефакторинг и поведение в одном коммите без необходимости.
-- В PR опишите, что проверено: команды, хост, QEMU, до/после.
-- Не удаляйте чужие файлы и не переписывайте историю без обсуждения.
+- One commit should have one reason for changing the code.
+- Use a short imperative subject, for example
+  `qubix: fix shell redraw`.
+- Describe the checks you ran, including host and QEMU checks when relevant.
+- Do not remove other contributors' files or rewrite history without
+  agreement.
 
-## Чего не делать
+## Do not
 
-- Не добавлять гостевой bash: qubix использует свой шелл.
-- Не тащить libc, аллокатор или стандартную библиотеку в ядро.
-- Не включать SSE/MMX в код ядра: ядро не сохраняет SIMD-состояние.
-- Не обещать установку на диск, SMP или права доступа в документации, пока
-  их нет в коде.
-- Не публиковать релиз без `make release` и проверки `SHA256SUMS`.
+- Add a guest bash; qubix has its own shell.
+- Add libc, a general allocator, or a standard library to the kernel.
+- Use SSE or MMX in kernel code; the kernel does not save SIMD state.
+- Promise disk installation, SMP, or permissions that the code does not
+  provide.
 
-## Лицензия
+## License
 
-Отправляя код, вы соглашаетесь, что он распространяется под GPL-2.0-only,
-как и остальной проект (см. [LICENSE](LICENSE)).
+Contributions are distributed under GPL-2.0-only, like the rest of the
+project; see [LICENSE](LICENSE).
