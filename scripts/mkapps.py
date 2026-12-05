@@ -10,6 +10,9 @@ archive the kernel unpacks into /bin at boot:
 
     "HXFS", u32 count, then count * { char name[24]; u32 offset; u32 size },
     then the images (offsets from the start of the archive).
+
+The optional user/demo.hix text file is packed as demo.hix alongside the
+programs so the native shell can run it line by line.
 """
 import glob
 import os
@@ -37,6 +40,10 @@ def build(root, out, cc):
         subprocess.check_call([cc] + CFLAGS + LDFLAGS + ["-o", elf, src] + sdk)
         with open(elf, "rb") as f:
             images.append((name, f.read()))
+    demo = os.path.join(root, "user", "demo.hix")
+    if os.path.exists(demo):
+        with open(demo, "rb") as f:
+            images.append(("demo.hix", f.read()))
     return images
 
 

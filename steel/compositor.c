@@ -30,7 +30,7 @@ struct steel_layer *steel_layer_create(int x, int y, int content_w,
 	l->y = y;
 	l->frame_attr = STEEL_ATTR(STEEL_WHITE, STEEL_BLUE);
 	strlcpy(l->title, title, sizeof(l->title));
-	steel_fill(l->content, ' ', STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY));
+	steel_fill(l->content, ' ', STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 	list_add_tail(&l->node, &layers);
 	return l;
 }

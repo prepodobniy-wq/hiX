@@ -10,14 +10,12 @@ Makefile contain a separate copy of the number.
 anything. It builds and verifies exactly what will go into the tag:
 
 1. `make clean` — a clean build.
-2. `make STRICT=1 RUST=1 all` — C/C++ with `-Werror`, the Rust crypto module
-   is required, the ISO is required.
-3. `make verify` — `check` (style + Multiboot), `test` (host tests),
-   `rust-test`, `crypto-test`, `shots-check`.
-4. `python3 scripts/smoke.py --require-rust` — boot in QEMU, work through
-   COM1: `dmesg`, splash, `uname`, `crypto`, `sysctl hix.crypto`, `progs`,
-   `kitinfo`, `lsbin`, `fstest`, `cryptotest`, `hixfetch`, the screensaver and
-   `halt`.
+2. `make STRICT=1 all` — strict C/NASM build with `-Werror`, including the ISO
+   when GRUB is available.
+3. `make verify` — style, Multiboot and host tests.
+4. `python3 scripts/smoke.py` — boot in QEMU and exercise COM1:
+   `dmesg`, splash, `uname`, `crypto`, `progs`, `kitinfo`, `lsbin`, `fstest`,
+   `cryptotest`, `hixfetch`, the screensaver, the demo script and `halt`.
 5. Packaging.
 
 The verification does not "trust" the previous build: `make verify` reruns the
@@ -28,8 +26,8 @@ host tests and compares frames, and the smoke test boots exactly
 
     dist/
       SHA256SUMS
-      hix-1.0.0-src.tar.gz
-      hix-1.0.0/
+      hix-1.0.3-src.tar.gz
+      hix-1.0.3/
         SHA256SUMS
         hix.elf
         hix.iso
@@ -46,9 +44,9 @@ host tests and compares frames, and the smoke test boots exactly
         grub.cfg
 
 `dist/SHA256SUMS` — checksums of the three published files (`hix.elf`,
-`hix.iso`, `hix-1.0.0-src.tar.gz`) under the names they will have on the
+`hix.iso`, `hix-1.0.3-src.tar.gz`) under the names they will have on the
 release page: download them into one directory and check with
-`sha256sum -c SHA256SUMS`. Inside `hix-1.0.0/SHA256SUMS` are the checksums of
+`sha256sum -c SHA256SUMS`. Inside `hix-1.0.3/SHA256SUMS` are the checksums of
 the whole directory with documentation, logs and frames; check it from the
 root of the unpacked package.
 
@@ -58,12 +56,11 @@ reproducible.
 
 ## Before running
 
-    make rust-sysroot        # if the i686 core is not available yet
-    scripts/hixctl doctor    # gcc -m32, nasm, grub, qemu, rust
+    scripts/hixctl doctor    # gcc -m32, nasm, grub and qemu
     make release
 
-The script fails if `grub-mkrescue`, QEMU or i686 Rust is missing: a release
-must not silently end up without an ISO or without the crypto module.
+The script fails if GRUB or QEMU is missing: a release must not silently end up
+without an ISO or a boot check.
 `DIST=/path` changes the output directory.
 
 ## Tag and publication
@@ -73,24 +70,24 @@ yet):
 
     git init
     git add .
-    git commit -m "hix 1.0.0"
-    git tag -a v1.0.0 -m "hix 1.0.0"
+    git commit -m "hix 1.0.3"
+    git tag -a v1.0.3 -m "hix 1.0.3"
     git remote add origin git@github.com:OWNER/hix.git
     git push -u origin main
-    git push origin v1.0.0
+    git push origin v1.0.3
 
 Then publish the files:
 
-    gh release create v1.0.0 \
-        dist/hix-1.0.0/hix.elf \
-        dist/hix-1.0.0/hix.iso \
-        dist/hix-1.0.0-src.tar.gz \
+    gh release create v1.0.3 \
+        dist/hix-1.0.3/hix.elf \
+        dist/hix-1.0.3/hix.iso \
+        dist/hix-1.0.3-src.tar.gz \
         dist/SHA256SUMS \
-        --title "hix 1.0.0" \
-        --notes-file docs/releases/1.0.0.md
+        --title "hix 1.0.3" \
+        --notes-file docs/CHANGELOG.md
 
 If GitHub CLI is not configured, attach the same four files manually on the
-Releases page. `dist/hix-1.0.0/` (documentation and logs) can be attached in
+Releases page. `dist/hix-1.0.3/` (documentation and logs) can be attached in
 full or left in CI artifacts — the ELF, ISO, sources and checksums are what
 matter to the user.
 
@@ -98,7 +95,7 @@ matter to the user.
 
 1. Download `hix.elf`, `hix.iso`, the sources and `SHA256SUMS` into a clean
    directory and verify: `sha256sum -c SHA256SUMS`.
-2. Boot the ISO in QEMU: `qemu-system-i386 -m 128M -cdrom hix-1.0.0.iso`.
+2. Boot the ISO in QEMU: `qemu-system-i386 -m 128M -cdrom hix-1.0.3.iso`.
 3. Check `hix.elf` with `-kernel` and `make smoke` from the source archive.
 4. Make sure `BUILD-INFO` and `uname -a` report the same version.
 

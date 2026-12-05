@@ -31,6 +31,7 @@ void arch_user_fault(const struct pt_regs *regs, const char *what)
 extern const char user_hello_start[], user_hello_end[];
 extern const char user_fault_start[], user_fault_end[];
 extern const char user_probe_start[], user_probe_end[];
+extern const char user_treeguard_start[], user_treeguard_end[];
 
 static int run_blob(const char *start, const char *end)
 {
@@ -52,11 +53,23 @@ int uexec_probe(int argc, char **argv)
 	return run_blob(user_probe_start, user_probe_end);
 }
 
+int uexec_treeguard(int argc, char **argv)
+{
+	return run_blob(user_treeguard_start, user_treeguard_end);
+}
+
 /* ---- programs that live in /bin ----------------------------------------- */
 
-static void bin_path(char *path, size_t size, const char *name)
+static void program_path(char *path, size_t size, const char *name)
 {
+	struct file *f;
+
 	snprintf(path, size, "/bin/%s", name);
+	if (!vfs_open(path, O_RDONLY, &f)) {
+		vfs_close(f);
+		return;
+	}
+	snprintf(path, size, "/games/%s", name);
 }
 
 bool uexec_exists(const char *name)
@@ -66,7 +79,7 @@ bool uexec_exists(const char *name)
 
 	if (!name[0] || strchr(name, '/') || strlen(name) > VFS_NAME_MAX)
 		return false;
-	bin_path(path, sizeof(path), name);
+	program_path(path, sizeof(path), name);
 	if (vfs_open(path, O_RDONLY, &f))
 		return false;
 	vfs_close(f);
@@ -83,7 +96,7 @@ int uexec_file(const char *name, int argc, char **argv)
 	size_t size, done = 0;
 	u8 *img;
 
-	bin_path(path, sizeof(path), name);
+	program_path(path, sizeof(path), name);
 	if (vfs_open(path, O_RDONLY, &f))
 		return -ENOENT;
 	size = (size_t)vfs_lseek(f, 0, 2);

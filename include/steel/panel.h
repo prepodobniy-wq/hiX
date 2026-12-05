@@ -8,7 +8,7 @@
  * the right. Below the grid the desktop shows through. The panel is not made
  * of cells.
  * The desktop describes what it wants in a struct steel_panel, steel draws
- * it (steel/panel.cpp, C++) and answers hit tests for the mouse.
+ * it (steel/panel.c) and answers hit tests for the mouse.
  */
 #ifndef _STEEL_PANEL_H
 #define _STEEL_PANEL_H

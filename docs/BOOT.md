@@ -94,7 +94,7 @@ it. What you see:
 
 - a wide hix block logo (CP437 half-blocks), version and tagline;
 - a large UTC clock (5 rows of block digits), date and weekday;
-- a status line: RAM, Rust/ChaCha20-Poly1305 availability;
+- a status line: RAM, C ChaCha20-Poly1305 availability;
 - a progress bar and a stage label;
 - `press any key to skip`.
 
@@ -103,6 +103,11 @@ it. What you see:
 the splash screen the shell prints a compact header instead of the large logo.
 You can see the screen again with the `splash` command (or `splash 4` to set
 the duration in seconds).
+
+The desktop renderer is selected globally by `graphics = pixel|platinum` in
+`config/hix.conf`. `pixel` uses the lightweight cell/VGA path; `platinum`
+enables the framebuffer theme. The generated setting is applied on the next
+build and boot.
 
 The clock comes from the CMOS RTC via `gettimeofday()`; time is always UTC, as
 in the `date` command.

@@ -16,6 +16,7 @@
 #define EAGAIN		11
 #define ENOMEM		12
 #define EACCES		13
+#define EBADMSG		74
 #define EFAULT		14
 #define EBUSY		16
 #define EEXIST		17
@@ -35,6 +36,7 @@
 #define ENAMETOOLONG	36
 #define ENOSYS		38
 #define ENOTEMPTY	39
+#define ENETDOWN	100
 #define ETIMEDOUT	110
 
 #endif /* _HIX_ERRNO_H */

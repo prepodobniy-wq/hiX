@@ -9,6 +9,7 @@
 #   scripts/hixctl set KEY VALUE
 #   scripts/hixctl splash on|off|seconds N
 #   scripts/hixctl quiet on|off
+#   scripts/hixctl graphics pixel|platinum
 #   scripts/hixctl screensaver NAME|timeout N
 #   scripts/hixctl edit
 #   scripts/hixctl check
@@ -63,7 +64,7 @@ conf_value()
 gen_config()
 {
 	local input=${1:-"$CONF"} output=${2:--}
-	local splash=on seconds=2 quiet=on sa=stars timeout=120
+	local splash=on seconds=2 quiet=on graphics=platinum sa=stars timeout=120
 	local line key val
 
 	[ -f "$input" ] || die "no config file: $input"
@@ -77,6 +78,7 @@ gen_config()
 		splash) splash=$val ;;
 		splash_seconds) seconds=$val ;;
 		quiet) quiet=$val ;;
+		graphics) graphics=$val ;;
 		screensaver) sa=$val ;;
 		screensaver_timeout) timeout=$val ;;
 		*) die "unknown key '$key' in $input" ;;
@@ -85,6 +87,7 @@ gen_config()
 
 	case "$splash" in on|yes|1) splash=1 ;; off|no|0) splash=0 ;; *) die "splash must be on/off" ;; esac
 	case "$quiet" in on|yes|1) quiet=1 ;; off|no|0) quiet=0 ;; *) die "quiet must be on/off" ;; esac
+	case "$graphics" in pixel|platinum) ;; *) die "graphics must be pixel or platinum" ;; esac
 	case "$seconds" in ''|*[!0-9]*) die "splash_seconds must be a number" ;; esac
 	case "$timeout" in ''|*[!0-9]*) die "screensaver_timeout must be a number" ;; esac
 	case "$sa" in stars|matrix|clock|blank) ;; *) die "screensaver must be stars, matrix, clock or blank" ;; esac
@@ -102,6 +105,7 @@ gen_config()
 #define HIX_CONFIG_SPLASH		$splash
 #define HIX_CONFIG_SPLASH_SECONDS	$seconds
 #define HIX_CONFIG_QUIET		$quiet
+#define HIX_CONFIG_GRAPHICS		"$graphics"
 #define HIX_CONFIG_SCREENSAVER		"$sa"
 #define HIX_CONFIG_SCREENSAVER_TIMEOUT	$timeout
 #endif
@@ -135,6 +139,10 @@ valid_value()
 	case "$1" in
 	splash|quiet)
 		case "$2" in on|off) return 0 ;; esac
+		return 1
+		;;
+	graphics)
+		case "$2" in pixel|platinum) return 0 ;; esac
 		return 1
 		;;
 	splash_seconds|screensaver_timeout)
@@ -183,12 +191,14 @@ cmd_reset()
 # splash          on/off  show the boot screen before the shell
 # splash_seconds  number  how long the boot screen stays up
 # quiet           on/off  keep driver info out of the VGA console (dmesg keeps it)
+# graphics        pixel|platinum  desktop renderer (applies on next boot)
 # screensaver     name    stars, matrix, clock, blank
 # screensaver_timeout     idle seconds before the screensaver starts (0 = off)
 
 splash = on
 splash_seconds = 2
 quiet = on
+graphics = platinum
 screensaver = stars
 screensaver_timeout = 120
 EOF
@@ -222,7 +232,7 @@ cmd_doctor()
 {
 	local fail=0
 
-	for tool in gcc g++ ld nasm python3; do
+	for tool in gcc ld nasm python3; do
 		if command -v "$tool" >/dev/null 2>&1; then
 			echo "ok   $tool"
 		else
@@ -233,16 +243,6 @@ cmd_doctor()
 		echo "ok   qemu-system-i386"
 	else
 		echo "MISS qemu-system-i386 (only needed for run)"; fail=1
-	fi
-	if "$ROOT/scripts/rust-available.sh" >/dev/null 2>&1; then
-		echo "ok   Rust i686 core"
-	else
-		echo "info Rust i686 core not found (make RUST=0 still builds)"
-	fi
-	if python3 -c 'import cryptography' >/dev/null 2>&1; then
-		echo "ok   Python cryptography (make crypto-test)"
-	else
-		echo "info Python cryptography missing (only needed for crypto-test)"
 	fi
 	return "$fail"
 }
@@ -286,6 +286,14 @@ quiet)
 	on|off) set_key quiet "$cmd" ;;
 	show) conf_value quiet; echo ;;
 	*) die "usage: hixctl quiet on|off" ;;
+	esac
+	;;
+graphics)
+	cmd=${2:-show}
+	case "$cmd" in
+	pixel|platinum) set_key graphics "$cmd" ;;
+	show) conf_value graphics; echo ;;
+	*) die "usage: hixctl graphics pixel|platinum" ;;
 	esac
 	;;
 screensaver)

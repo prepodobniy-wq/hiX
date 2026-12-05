@@ -7,6 +7,7 @@
  *
  *   hix.splash=0|on|<seconds>   splash off, on, or visible for N seconds
  *   hix.quiet=0|1               VGA log filtering
+ *   hix.graphics=pixel|platinum desktop renderer
  *   hix.screensaver=NAME|off    stars, matrix, clock, blank
  *   hix.screensaver_timeout=N   idle seconds; 0 disables auto-start
  *   hix.safe=1                  no splash, no quiet, no screensaver
@@ -24,6 +25,7 @@ struct hix_boot_config hix_boot = {
 	.splash = HIX_CONFIG_SPLASH,
 	.splash_seconds = HIX_CONFIG_SPLASH_SECONDS,
 	.quiet = HIX_CONFIG_QUIET,
+	.graphics = HIX_CONFIG_GRAPHICS,
 	.screensaver = HIX_CONFIG_SCREENSAVER,
 	.screensaver_timeout = HIX_CONFIG_SCREENSAVER_TIMEOUT,
 };
@@ -83,6 +85,10 @@ static void parse_token(const char *token, size_t len)
 		else if (!strcmp(value, "on") || !strcmp(value, "1") ||
 			 !strcmp(value, "yes"))
 			hix_boot.quiet = true;
+	} else if (!strcmp(key, "hix.graphics")) {
+		if (!strcmp(value, "pixel") || !strcmp(value, "platinum"))
+			strlcpy(hix_boot.graphics, value,
+				sizeof(hix_boot.graphics));
 	} else if (!strcmp(key, "hix.screensaver")) {
 		if (!strcmp(value, "off") || !strcmp(value, "none") ||
 		    !strcmp(value, "0")) {
@@ -113,6 +119,8 @@ void hix_bootconfig_init(const char *cmdline)
 	hix_boot.splash = HIX_CONFIG_SPLASH;
 	hix_boot.splash_seconds = HIX_CONFIG_SPLASH_SECONDS;
 	hix_boot.quiet = HIX_CONFIG_QUIET;
+	strlcpy(hix_boot.graphics, HIX_CONFIG_GRAPHICS,
+		sizeof(hix_boot.graphics));
 	strlcpy(hix_boot.screensaver, HIX_CONFIG_SCREENSAVER,
 		sizeof(hix_boot.screensaver));
 	hix_boot.screensaver_timeout = HIX_CONFIG_SCREENSAVER_TIMEOUT;
@@ -136,17 +144,18 @@ void hix_bootconfig_init(const char *cmdline)
 out:
 	pr_info("cmdline: %s\n",
 		hix_boot.cmdline[0] ? hix_boot.cmdline : "(none)");
-	pr_info("boot config: splash=%s/%ds quiet=%s screensaver=%s/%ds\n",
+	pr_info("boot config: splash=%s/%ds quiet=%s graphics=%s screensaver=%s/%ds\n",
 		hix_boot.splash ? "on" : "off", hix_boot.splash_seconds,
-		hix_boot.quiet ? "on" : "off", hix_boot.screensaver,
+		hix_boot.quiet ? "on" : "off", hix_boot.graphics, hix_boot.screensaver,
 		hix_boot.screensaver_timeout);
 }
 
 int hix_bootconfig_format(char *buf, size_t size)
 {
 	return snprintf(buf, size,
-			"splash=%s (%ds), quiet=%s, screensaver=%s (%ds), cmdline='%s'",
+			"splash=%s (%ds), quiet=%s, graphics=%s, "
+			"screensaver=%s (%ds), cmdline='%s'",
 			hix_boot.splash ? "on" : "off", hix_boot.splash_seconds,
-			hix_boot.quiet ? "on" : "off", hix_boot.screensaver,
+			hix_boot.quiet ? "on" : "off", hix_boot.graphics, hix_boot.screensaver,
 			hix_boot.screensaver_timeout, hix_boot.cmdline);
 }

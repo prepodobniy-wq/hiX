@@ -14,6 +14,11 @@ volatile unsigned long jiffies;
 char __kernel_end[1];
 volatile int need_resched;
 
+unsigned long clock_uptime_ms(void)
+{
+	return (jiffies / HZ) * 1000 + (jiffies % HZ) * (1000 / HZ);
+}
+
 void panic(const char *fmt, ...)
 {
 	va_list ap;

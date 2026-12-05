@@ -1,7 +1,7 @@
 # hix — hi is not unix
 
-Гибридное ядро для i386, выросшее из hi-Kernel 0.1.0 (первоначальная задумка семимесячной давности). Ядро разделено на
-слои со своими именами, код оформлен по Linux coding style. Версия: **1.0.0**.
+Гибридное ядро для i386, выросшее из вашего hi-Kernel 0.1.0. Ядро разделено на
+слои со своими именами, код оформлен по Linux coding style. Версия: **1.0.3**.
 
 | Имя | Роль | Где |
 |---|---|---|
@@ -19,7 +19,7 @@
 | **Скринсейвер** | **Шахматы** |
 | ![clock](docs/screenshots/screensaver-clock.png) | ![chess](docs/screenshots/chess.png) |
 
-Снимки сделаны с 1.0.0: splash, шелл и скринсейвер — из QEMU (COM1-сценарий
+Снимки сделаны с 1.0.3: splash, шелл и скринсейвер — из QEMU (COM1-сценарий
 `scripts/smoke.py`), рабочий стол и шахматы — точный пиксельный кадр
 `tests/test_desk` (`make shots`).
 
@@ -29,32 +29,46 @@
     make run          # QEMU напрямую, без GRUB:  qemu-system-i386 -kernel
     make run-serial   # то же + полноценная консоль COM1 в вашем терминале
     make run-iso      # через GRUB
-    make config       # показать config/hix.conf (загрузка, скринсейвер)
+    make config       # показать config/hix.conf (загрузка, графика, скринсейвер)
     make test         # хост-тесты (в т.ч. шахматный движок с perft)
     make check        # стиль + проверка multiboot-заголовка
     make strict       # сборка с -Werror
-    make verify       # стиль, тесты, Rust, crypto и кадры — перед релизом
+    make verify       # стиль, тесты и Multiboot — перед релизом
     make smoke        # загрузка в QEMU и проверки через COM1
     make gfxcheck     # desk под -vga std/vmware/cirrus: настоящие пиксели
     make release      # строгая сборка + verify + smoke + dist/ с SHA256SUMS
     make shots        # кадры десктопа в PNG (build/shots)
-    make shots-check  # сверка кадров с эталоном (инструмент на Rust, нужен cargo)
-    make rust-test    # host-тесты Rust-модуля ядра (cargo)
-    make crypto-test  # векторы Python против Rust C ABI
-    make rust-sysroot # Debian/Ubuntu: i386 core для Rust в ядре (без root)
+    make demo         # собрать и запустить встроенный построчный показ
     make version      # версия из include/hix/version.h
 
-Нужны: gcc и g++ (с -m32), nasm, ld; для ISO — grub-mkrescue + xorriso; для
-запуска — QEMU; для Rust в ядре — стабильный rustc с `core` под
-`i686-unknown-linux-gnu` (необязательно, см. [docs/CRYPTO.md](docs/CRYPTO.md)).
+Нужны: gcc (с -m32), nasm, ld; для ISO — grub-mkrescue + xorriso; для
+запуска — QEMU.
+
+Глобальный режим desktop задаётся в `config/hix.conf`: `graphics = pixel`
+оставляет лёгкий cell/VGA-вид, а `graphics = platinum` включает текущий
+пиксельный Platinum-рендерер. Изменение применяется после `make` и следующей
+загрузки; `scripts/hixctl graphics pixel|platinum` меняет параметр без ручного
+редактирования.
+
+Для внешних ring 3-программ добавлены низкоуровневый ATA PIO-слой и
+журналируемое монтирование собственного дискового формата HIXFS.
+QEMU-диск подключается без изменения Makefile:
+`QEMU_DISK=/tmp/hix.img make run-serial`. Игры собираются на host и пакуются
+на диск, например:
+`python3 scripts/mkfs.py /tmp/hix.img --add game.elf:game`, после чего в shell
+доступны через `ls /games` и `run game`. Уже загруженную в `/bin` программу
+можно установить на постоянный диск командой `install /bin/primes game`;
+две копии метаданных и recovery-журнал сохраняют её после перезагрузки.
+Для демонстрации всё объединено в один запуск:
+`scripts/run_qemu --add game.elf:game` или просто `make demo`.
 Полный список пакетов и разбор ошибок — [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Релизы
 
 Версия хранится только в `include/hix/version.h` (`make version`). Релиз
-`1.0.0` — первый публичный после `0.3.4`; что изменилось — в
-[docs/releases/1.0.0.md](docs/releases/1.0.0.md). `make release` собирает
-чистый строгий билд с Rust и ISO, прогоняет `verify` и QEMU smoke, затем
+`1.0.3` — чистый C-релиз с построчным demo-сценарием и QEMU-проверкой; что
+изменилось — в [docs/CHANGELOG.md](docs/CHANGELOG.md). `make release` собирает
+строгий C-билд и ISO, прогоняет `verify` и QEMU smoke, затем
 кладёт в `dist/hix-<версия>/` ядро, ISO, документацию, логи и `BUILD-INFO`,
 рядом — исходники и `SHA256SUMS`. Процесс тега и публикации описан в
 [docs/RELEASE.md](docs/RELEASE.md), схема версий — в
@@ -62,31 +76,16 @@
 
 ## Языки
 
-Ядро hix — C. Слои над ним могут быть на C++ (свободный режим: без
-исключений, RTTI и стандартной библиотеки; `new`/`delete` работают поверх
-`kmalloc`, конструкторы глобальных объектов вызываются из `cxx_init()`).
-Интерфейсы между языками — обычные C-функции (`include/hix/linkage.h`).
-Сейчас на C++ написаны шахматные правила (`apps/chess_rules.cpp`), тема
-пиксельного десктопа (`steel/theme.cpp`), панели (`steel/panel.cpp`) и **Gantry** —
-платформенный слой с реестром устройств и моделью драйверов (`gantry/`).
-Python — для автоматизации: `scripts/genfont.py`, `scripts/genicons.py`
+Весь production-код hix, включая chess, steel и Gantry, написан на чистом C;
+архитектурный минимум ассемблера — базовые x86-файлы в `arch/x86/`.
+Python используется только для автоматизации: `scripts/genfont.py`, `scripts/genicons.py`
 (генераторы данных), `scripts/shots.py` (`make shots`: кадры десктопа в PNG),
-`scripts/crypto_check.py` (эталонные векторы для криптомодуля).
-
-**Rust в ядре** подключён как необязательный модуль `rust/hix-core`
-(`no_std`, ring 0, ChaCha20-Poly1305). Обычный `make` собирает его, если
-найден `core` под i686; без него ядро работает, а `SYS_crypto` возвращает
-`-ENOSYS`. Сборка, ABI и замена шифра — в [docs/CRYPTO.md](docs/CRYPTO.md).
-Python в кольце 0 не запускается: он остаётся эталоном на хосте, а гостевой
-Python — задача для ring 3 (например, MicroPython). На Rust также написан
-хост-инструмент `tools/shotsum` (без зависимостей, 5 unit-тестов): он считает
-контрольные суммы кадров десктопа и сверяет их с эталоном
-`tools/shotsum/golden.txt` (`make shots-check`).
+`scripts/screenshot.py` (проверка кадров и QEMU-захват).
 
 ## Загрузка и настройка
 
 Стартовый экран (`qubix/splash.c`) показывает логотип, большие часы UTC, дату,
-RAM, состояние Rust-криптомодуля и небольшой прогресс-бар; любая клавиша его
+RAM, состояние C-криптомодуля и небольшой прогресс-бар; любая клавиша его
 пропускает. После этого `init` запускает `sh` с компактной шапкой, а не с
 потоком отладочных сообщений. `quiet = on` убирает info/notice из VGA, оставляя
 их в `dmesg` и на COM1.
@@ -140,12 +139,13 @@ Workstation/Fusion/ESXi и QEMU с `-vga vmware`), steel переключает�
 Программа регистрирует холст через `steelctl(STEEL_CTL_CLIENT_SET)` и сообщает
 об изменениях через `STEEL_CTL_CLIENT_DIRTY`.
 
-### Тема Argent
+### Тема Graphite Workstation
 
 В пиксельном режиме клетки с ролью (заголовок окна, рамка, кнопка, иконка …)
-рисует тема, а не шрифт: платиново-серые окна с полосатым заголовком, мягкие тени,
-закруглённые кнопки, 48x48 иконки, обои. Окна пока выровнены по сетке клеток
-(12x28 пикселей); пиксельная раскладка окон и виджеты — после 1.0.0.
+рисует тема, а не шрифт: графитовые окна с холодными bevel-границами,
+бирюзовым акцентом, закруглёнными кнопками, 48x48 иконками и обоями. Окна
+пока выровнены по сетке клеток
+(12x28 пикселей); пиксельная раскладка окон и виджеты — следующая задача.
 
 ## Рабочий стол (desk)
 
@@ -187,7 +187,7 @@ Alt+F4. Нужна PS/2-мышь (в QEMU есть); клавиатура раб
 `help` · `ls [-l]` `cd` `pwd` `cat` `echo` `mkdir` `rm` `touch` `cp` `mv` `wc`
 `head` `grep` · `ps` `top` `free` `mem` `devtree` `irqs` `dmesg` `sysctl` ·
 `set` `unset` `history` · `run` `progs` `ipc` `desk` `gfx` `crypto`
-`splash` `screensaver` · `date` `uptime`
+`demo` `splash` `screensaver` · `date` `uptime`
 `uname` `sleep` · `crash` `panic` `reboot` `halt` `exit`.
 
 `kill PID` завершает процесс на ближайшем системном вызове; pid 0 и 1
@@ -197,7 +197,7 @@ Alt+F4. Нужна PS/2-мышь (в QEMU есть); клавиатура раб
 
 Сборка проверена на хосте (тесты, `-Werror`, разбор ELF/multiboot, снимки
 пиксельного вывода), а `build/hix.elf` загружался в QEMU через `-kernel`:
-ядро доходит до `boot complete, starting the scheduler`, Rust-модуль
+ядро доходит до `boot complete, starting the scheduler`, C-криптомодуль
 проходит self-test, команды `crypto` и `cryptotest` работают. `make smoke`
 автоматически проверяет загрузку, splash, `uname`, `crypto`, `kitinfo`,
 `lsbin`, `fstest`, `cryptotest`, `hixfetch`, скринсейвер и `halt`;
@@ -211,7 +211,7 @@ Alt+F4. Нужна PS/2-мышь (в QEMU есть); клавиатура раб
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), стиль:
 [docs/CODING-STYLE.md](docs/CODING-STYLE.md), загрузка и кастомизация:
 [docs/BOOT.md](docs/BOOT.md), SDK: [docs/SDK.md](docs/SDK.md), криптография и
-Rust: [docs/CRYPTO.md](docs/CRYPTO.md), релизы:
+C: [docs/CRYPTO.md](docs/CRYPTO.md), релизы:
 [docs/RELEASE.md](docs/RELEASE.md), версии:
 [docs/VERSIONING.md](docs/VERSIONING.md), авторы и шрифты:
 [docs/CREDITS.md](docs/CREDITS.md), история: [docs/CHANGELOG.md](docs/CHANGELOG.md).

@@ -9,12 +9,12 @@ or installer.
 
 Minimal set (Debian/Ubuntu):
 
-    sudo apt-get install build-essential gcc-multilib g++-multilib nasm \
+    sudo apt-get install build-essential gcc-multilib nasm \
         python3 qemu-system-x86 grub-pc-bin grub-common xorriso
 
 Fedora:
 
-    sudo dnf install gcc gcc-c++ glibc-devel.i686 nasm python3 \
+    sudo dnf install gcc glibc-devel.i686 nasm python3 \
         qemu-system-x86 grub2-tools-extra xorriso
 
 Arch:
@@ -32,35 +32,16 @@ package) and `xorriso`; `make smoke` needs QEMU. Without `grub-mkrescue`, a
 normal `make` still builds the ELF and honestly reports that the ISO was
 skipped.
 
-### Rust (optional for a normal build)
-
-The Rust crypto module (`rust/hix-core`, ChaCha20-Poly1305) is the only
-optional dependency. A normal `make` includes it if a `core` for
-`i686-unknown-linux-gnu` is found; otherwise the kernel builds without it and
-`SYS_crypto` returns `-ENOSYS`.
-
-Option with rustup:
-
-    rustup target add i686-unknown-linux-gnu
-
-Debian/Ubuntu option without root (downloads `libstd-rust-dev:i386` into
-`.rust-sysroot/`):
-
-    scripts/hixctl doctor          # shows what is missing
-    make rust-sysroot
-
-A release build requires Rust explicitly: `make RUST=1` or `make release`.
-
 ## Building
 
     make                 # build/hix.elf + build/hix.iso (if GRUB is available)
     make strict          # clean and build with -Werror
-    make verify          # host tests, style, Multiboot, Rust, crypto, frames
+    make verify          # host tests, style and Multiboot
+    make demo            # build and launch the built-in /bin/demo.hix script
     make smoke           # boot in QEMU and check through COM1
     make version         # version from include/hix/version.h
 
-Useful variables: `V=1` (show commands), `RUST=1|0|auto`,
-`CROSS_COMPILE=i686-elf-`, `RUST_SYSROOT=/path/to/sysroot`.
+Useful variables: `V=1` (show commands), `CROSS_COMPILE=i686-elf-`.
 
 ## Running
 
@@ -106,6 +87,55 @@ boot:
 `make` regenerates `build/hixconfig.h` itself; there is no need to run the
 generator manually.
 
+The desktop renderer is global and build-time configured:
+`graphics = pixel` selects the lightweight cell/VGA look, while
+`graphics = platinum` selects the current framebuffer theme. Run
+`scripts/hixctl graphics pixel|platinum`, rebuild, and boot again to apply it.
+
+## QEMU disk
+
+The kernel includes a small polling ATA PIO driver and a journaled HIXFS mount
+for the primary IDE disk.
+Create a test image and pass it to the run target:
+
+    dd if=/dev/zero of=/tmp/hix.img bs=1M count=16
+    python3 scripts/mkfs.py /tmp/hix.img --add build/user/apps/primes.elf:game
+    QEMU_DISK=/tmp/hix.img make run-serial
+
+The boot log should report the detected sector count and mounted game files.
+Inside the shell, `ls /games` lists imported programs and `run game` launches
+the selected host-built i386 ELF in ring 3. A bundled program can be copied
+to persistent storage with `install /bin/primes game`; the next boot imports
+it again from `/games`. HIXFS writes payload blocks before committing a
+prepared journal and two metadata copies, so an interrupted commit is
+recovered on the next mount.
+
+For a single demo command, use `scripts/run_qemu`. It builds the kernel when
+needed, creates/reuses the HIXFS image, attaches it to QEMU and connects COM1:
+
+    scripts/run_qemu --reset-disk \
+        --add build/user/apps/primes.elf:game
+    make demo
+
+To supply a Duke-compatible archive without storing it in the repository,
+pass the archive on the host. ZIP and tar archives are accepted; only DOS
+executables and episode/data files are copied, and the HIXFS file limits are
+checked before the image is written. The current HIXFS image accepts up to 64
+files, with a 256 KiB limit per file:
+
+    scripts/run_qemu --reset-disk \
+        --game-archive "$HOME/Downloads/duke1.zip"
+
+The archive must contain a `DN1.EXE`, `DN2.EXE` or `DN3.EXE` (or `.COM`) and
+matching `*.DN1`, `*.DN2` or `*.DN3` data. The original archive is never
+copied into the repository.
+
+Before QEMU starts, `run_qemu` validates the HIXFS metadata copies, payload
+hashes and file bounds. It also reports any general archives already stored
+on the disk. To run the same check manually:
+
+    make hixfs-check IMAGE=build/hix-demo.img
+
 ## If it does not boot
 
 1. Build with full output: `make clean && make V=1`, then
@@ -133,5 +163,5 @@ the desktop.
 - [README.md](../README.md) — project overview and features.
 - [docs/BOOT.md](BOOT.md) — splash, quiet, screensavers, `hix.*`.
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — aether/qubix/steel/gantry layers.
-- [docs/CRYPTO.md](CRYPTO.md) — Rust in the kernel and the `SYS_crypto` ABI.
+- [docs/CRYPTO.md](CRYPTO.md) — C ChaCha20-Poly1305 and the `SYS_crypto` ABI.
 - [docs/RELEASE.md](RELEASE.md) — how a release is built and published.

@@ -60,6 +60,11 @@ int main(int argc, char **argv)
 		elf = malloc(size);
 		CHECK(vfs_read(f, (char *)elf, size) == (ssize_t)size);
 		vfs_close(f);
+		if (!strcmp(recs[i].name, "demo.hix")) {
+			CHECK(size > 0 && elf[0] == '#');
+			free(elf);
+			continue;
+		}
 		CHECK(elf_parse(elf, size, USER_BASE,
 				USER_TOP - USER_STACK_PAGES * PAGE_SIZE, &info) == 0);
 		CHECK(info.entry >= USER_BASE && info.nseg >= 1);

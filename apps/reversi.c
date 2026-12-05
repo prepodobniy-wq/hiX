@@ -231,7 +231,7 @@ static void reversi_paint(struct win *w, struct steel_surface *c)
 {
 	struct rw *rw = DESK_PRIV(w, struct rw);
 	const struct reversi *g = &rw->g;
-	const u8 gray = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 gray = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	char buf[48];
 	int x, y;
 

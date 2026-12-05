@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* steel: display device registry and command buffers. */
 #include <hix/kernel.h>
+#include <aether/sched.h>
 #include <steel/steel.h>
 
 static struct steel_device *main_device;
@@ -15,10 +16,65 @@ struct steel_device *steel_get_device(void)
 	return main_device;
 }
 
+static u32 frame_limit_fps;
+static u32 frame_delay_ms;
+static unsigned long last_present_ms;
+static u32 frames_presented;
+static u32 frames_dropped;
+
+void steel_set_fps_limit(u32 fps)
+{
+	frame_limit_fps = fps;
+	frame_delay_ms = fps ? (1000u / fps) : 0;
+}
+
+void steel_set_frame_delay_ms(u32 ms)
+{
+	frame_delay_ms = ms;
+	frame_limit_fps = ms ? (1000u / ms) : 0;
+}
+
+u32 steel_get_fps_limit(void)
+{
+	return frame_limit_fps;
+}
+
+void steel_get_frame_stats(struct steel_frame_stats *out)
+{
+	if (!out)
+		return;
+	out->fps_limit = frame_limit_fps;
+	out->frame_delay_ms = frame_delay_ms;
+	out->frames_presented = frames_presented;
+	out->frames_dropped = frames_dropped;
+}
+
+void steel_present_force(const struct steel_surface *s)
+{
+	if (main_device && main_device->present) {
+		main_device->present(main_device, s);
+		last_present_ms = clock_uptime_ms();
+		frames_presented++;
+	}
+}
+
 void steel_present(const struct steel_surface *s)
 {
-	if (main_device && main_device->present)
-		main_device->present(main_device, s);
+	unsigned long now;
+
+	if (!main_device || !main_device->present)
+		return;
+	if (frame_delay_ms > 0) {
+		now = clock_uptime_ms();
+		if (frames_presented > 0 &&
+		    (now - last_present_ms) < frame_delay_ms) {
+			frames_dropped++;
+			return;
+		}
+		last_present_ms = now;
+	}
+	main_device->present(main_device, s);
+	frames_presented++;
 }
 
 void steel_set_cursor(int x, int y, bool visible)

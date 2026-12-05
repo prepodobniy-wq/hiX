@@ -29,12 +29,12 @@
 
 /* the look: the 16 colour hix desk scheme */
 #define A_DESKTOP	STEEL_ATTR(STEEL_CYAN, STEEL_CYAN)
-#define A_WIN		STEEL_ATTR(STEEL_BLACK, STEEL_WHITE)	/* client area */
-#define A_GRAY		STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY)	/* frames, dialogs */
+#define A_WIN		STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK)	/* dark client area */
+#define A_GRAY		STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK)	/* dark frames, dialogs */
 #define A_TITLE		STEEL_ATTR(STEEL_WHITE, STEEL_BLUE)	/* active title */
-#define A_TITLE_OFF	STEEL_ATTR(STEEL_BLACK, STEEL_WHITE)	/* inactive */
+#define A_TITLE_OFF	STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK)	/* inactive */
 #define A_SEL		STEEL_ATTR(STEEL_WHITE, STEEL_BLUE)	/* highlight */
-#define A_DIM		STEEL_ATTR(STEEL_DGRAY, STEEL_WHITE)
+#define A_DIM		STEEL_ATTR(STEEL_DGRAY, STEEL_BLACK)
 
 struct win;
 struct app;

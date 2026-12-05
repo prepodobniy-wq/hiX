@@ -13,6 +13,14 @@ static inline u8 inb(u16 port) { (void)port; return 0; }
 static inline u16 inw(u16 port) { (void)port; return 0; }
 static inline void outl(u16 port, u32 val) { (void)port; (void)val; }
 static inline u32 inl(u16 port) { (void)port; return 0; }
+static inline void insw(u16 port, void *dst, size_t count)
+{
+	(void)port; (void)dst; (void)count;
+}
+static inline void outsw(u16 port, const void *src, size_t count)
+{
+	(void)port; (void)src; (void)count;
+}
 
 #else
 
@@ -53,6 +61,18 @@ static inline u32 inl(u16 port)
 
 	__asm__ volatile("inl %1, %0" : "=a"(val) : "Nd"(port));
 	return val;
+}
+
+static inline void insw(u16 port, void *dst, size_t count)
+{
+	__asm__ volatile("cld; rep insw"
+			 : "+D"(dst), "+c"(count) : "d"(port) : "memory");
+}
+
+static inline void outsw(u16 port, const void *src, size_t count)
+{
+	__asm__ volatile("cld; rep outsw"
+			 : "+S"(src), "+c"(count) : "d"(port) : "memory");
 }
 
 #endif /* HIX_HOST_TEST */

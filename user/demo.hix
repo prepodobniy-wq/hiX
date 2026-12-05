@@ -1,0 +1,11 @@
+# hix 1.0.3 native shell demo
+clear
+uname -a
+uptime
+mem
+progs
+echo "Starting graphics demo"
+gfx
+sleep 2
+echo "Starting desktop"
+desk

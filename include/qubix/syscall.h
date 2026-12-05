@@ -34,6 +34,7 @@
 #define SYS_sysctlbyname	274	/* (name, buf, buflen) -> text */
 #define SYS_steelctl		500	/* hix: graphics control */
 #define SYS_crypto		601	/* (op, struct hix_crypto_req *) */
+#define SYS_net			602	/* (op, struct hix_net_req *) */
 
 /* port traps */
 #define AE_reply_port		(-26)
@@ -72,6 +73,8 @@
 #define STEEL_CTL_CLIENT_DIRTY	10	/* (struct steel_client_req *) */
 #define STEEL_CTL_PANEL		11	/* (struct steel_panel *): top and bottom bar */
 #define STEEL_CTL_FLOAT		12	/* (struct steel_float_req *): sprite window */
+#define STEEL_CTL_FPS_LIMIT	13	/* (fps, delay_ms): 0 disables limit */
+#define STEEL_CTL_CONSOLE_GET	14	/* (cells, cols, rows): copy tty cells */
 
 /* the window being dragged: shown at a pixel position, see pixdev_float() */
 struct steel_float_req {
@@ -105,6 +108,8 @@ void qubix_init(void);
 void qubix_syscall(struct pt_regs *regs);
 
 /* shared by the syscall table and the crypto bridge */
+struct hix_net_req;
+long qubix_sys_net(long op, struct hix_net_req *ureq);
 bool qubix_user_range_ok(const void *ptr, size_t len, bool write);
 
 #endif /* _QUBIX_SYSCALL_H */

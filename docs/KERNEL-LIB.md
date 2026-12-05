@@ -7,33 +7,25 @@ Three ways to add your own, from simple to deep.
 A file `user/apps/name.c`, `main(argc, argv)`, `make` — the program is in
 `/bin`. Safe: if the program crashes, the kernel survives. See SDK.md.
 
-## 2. Tweak: a system extension in C++
+## 2. Tweak: a system extension in C
 
 A tweak connects to a running system through events, properties and services
-and is enabled with `tweak on <name>` without a reboot. The file
-`gantry/tweaks/my.cpp`:
+and is enabled with `tweak on <name>` without a reboot. The file `gantry/tweaks/my.c`:
 
-```cpp
+```c
 #include <gantry/tweak.h>
-using namespace gantry;
 
-class Hello : public Tweak {
-public:
-	Hello() : Tweak("hello", "say hello when a process starts") {}
-	int enable() override
-	{
-		id_ = Notifier::subscribe("proc.spawn", on, nullptr);
-		return id_ < 0 ? id_ : 0;
-	}
-	void disable() override { Notifier::unsubscribe(id_); }
-private:
-	static void on(const char *topic, long pid, void *) { pr_info("hi, pid %ld\n", pid); }
-	int id_ = -1;
-};
-GANTRY_TWEAK(Hello);
+static int hello_enable(void) { return gantry_subscribe("proc.spawn", hello_event, 0); }
+static void hello_disable(void) { gantry_unsubscribe("hello"); }
+static void hello_event(const char *topic, long value, void *arg)
+{
+	(void)topic; (void)arg;
+	pr_info("hi, pid %ld\n", value);
+}
+GANTRY_TWEAK("hello", hello_enable, hello_disable);
 ```
 
-Examples are in `gantry/tweaks/procwatch.cpp`. What is available inside:
+Examples are in `gantry/tweaks/procwatch.c`. What is available inside:
 
 | What | Where | Why |
 |---|---|---|
@@ -44,17 +36,8 @@ Examples are in `gantry/tweaks/procwatch.cpp`. What is available inside:
 | `Registry` / `Node` | `gantry/gantry.h` | device and service tree |
 | `kmalloc/kfree`, `list.h`, `spinlock.h`, `printk` | `hix/*`, `aether/*` | standard kernel facilities |
 
-Rules: no exceptions or RTTI; an event handler may run in the context of any
-thread, do not block in it; `new`/`delete` work (`lib/new.cpp`).
-
-## 3. Rust kernel module (rust/hix-core)
-
-A `no_std` staticlib for i686, C ABI `hix_rust_*`. Suitable for algorithms and
-small verified modules that need memory without libc. It currently contains
-ChaCha20-Poly1305 behind `SYS_crypto`. Rules: no allocations, SSE/MMX/x87,
-exceptions or Linux calls; a panic goes to the kernel `panic()`. The build is
-optional (`make RUST=0`), details in [CRYPTO.md](CRYPTO.md); the full
-`rust/README.md` is in the source archive.
+Rules: an event handler may run in the context of any thread, so it must not
+block. Tweaks are explicit C records and use the normal kernel allocators.
 
 ## 4. Kernel (hix, aether, qubix, steel)
 

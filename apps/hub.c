@@ -110,7 +110,7 @@ static void pm_open(struct win *w, const char *arg)
 static void pm_paint(struct win *w, struct steel_surface *c)
 {
 	struct pm *pm = DESK_PRIV(w, struct pm);
-	const u8 gray = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 gray = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	int gi, i, idx = 0;
 
 	steel_fill(c, ' ', A_WIN);
@@ -239,8 +239,8 @@ const struct app app_hub = {
 	.name = "hub",
 	.title = "Hub",
 	.icon = { "\xDA\xC4\xC4\xC4\xC4\xBF", "\xC0\xC4\xC4\xC4\xC4\xD9" },
-	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_BLUE, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_BLUE, STEEL_BLACK) },
 	.cw = 74, .ch = 19,
 	.flags = APP_ROOT | APP_RESIZABLE | APP_SINGLE,
 	.menus = menus, .nmenus = ARRAY_SIZE(menus),

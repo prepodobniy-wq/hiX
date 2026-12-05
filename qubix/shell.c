@@ -17,6 +17,8 @@
 #include <qubix/shlib.h>
 #include <qubix/tty.h>
 #include <qubix/syscall.h>
+#include <hix/netabi.h>
+#include <steel/steel.h>
 #include <gantry/tweak.h>
 
 #define COLS		80
@@ -28,6 +30,7 @@
 #define C_GREEN		"\x1b[1;32m"
 #define C_CYAN		"\x1b[1;36m"
 #define C_RED		"\x1b[1;31m"
+#define C_SNOW		"\x1b[1;37m"
 #define C_DIM		"\x1b[0;37m"
 
 static struct sh_vars vars;
@@ -36,6 +39,121 @@ static struct sh_parsed parsed;
 static char cwd[PATH_MAX_LEN] = "/";
 static int last_status;
 static bool want_exit;
+
+#define SHELL_SNOW_FLAKES	28
+#define SHELL_SNOW_ROWS		21
+#define SHELL_SCREEN_ROWS	25
+
+struct shell_flake {
+	int x, y, speed;
+};
+
+static struct shell_flake shell_flakes[SHELL_SNOW_FLAKES];
+static char shell_snow_ground[COLS + 1];
+static char shell_snow_under[SHELL_SNOW_FLAKES];
+static steel_cell_t shell_snow_screen[COLS * SHELL_SCREEN_ROWS];
+static unsigned long shell_snow_seed = 0x51f15eau;
+
+static unsigned long shell_snow_rand(void)
+{
+	shell_snow_seed = shell_snow_seed * 1664525u + 1013904223u;
+	return shell_snow_seed;
+}
+
+static void shell_snow_at(int row, int col, char glyph)
+{
+	q_printf("\x1b[%d;%dH" C_SNOW "%c" C_RESET, row, col, glyph);
+}
+
+static char shell_snow_cell(int row, int col)
+{
+	char ch = (char)(shell_snow_screen[row * COLS + col] & 0xff);
+
+	return ch >= ' ' ? ch : ' ';
+}
+
+static bool shell_snow_snapshot(void)
+{
+	return q_steelctl(STEEL_CTL_CONSOLE_GET, (long)shell_snow_screen,
+			  COLS, SHELL_SCREEN_ROWS) == 0;
+}
+
+static void shell_snow_arm(void)
+{
+	if (!shell_snow_snapshot())
+		memset(shell_snow_screen, 0xff, sizeof(shell_snow_screen));
+	memset(shell_snow_under, 0, sizeof(shell_snow_under));
+}
+
+static void shell_snow_clear(void)
+{
+	int i;
+
+	q_puts("\x1b" "7");
+	for (i = 0; i < (int)ARRAY_SIZE(shell_flakes); i++)
+		if (shell_snow_under[i])
+			shell_snow_at(shell_flakes[i].y, shell_flakes[i].x, ' ');
+	for (i = 0; i < COLS; i++)
+		if (shell_snow_ground[i] != ' ')
+			shell_snow_at(SHELL_SNOW_ROWS + 1, i + 1, ' ');
+	memset(shell_snow_ground, ' ', sizeof(shell_snow_ground));
+	memset(shell_snow_under, ' ', sizeof(shell_snow_under));
+	q_puts("\x1b" "8");
+}
+
+static void shell_snow_start(void)
+{
+	int i;
+
+	shell_snow_clear();
+	for (i = 0; i < (int)ARRAY_SIZE(shell_flakes); i++) {
+		shell_flakes[i].x = 1 + (int)(shell_snow_rand() % (COLS - 1));
+		shell_flakes[i].y = 1 + (int)(shell_snow_rand() % SHELL_SNOW_ROWS);
+		shell_flakes[i].speed = 1 + (int)(shell_snow_rand() % 2);
+		shell_snow_under[i] = 0;
+	}
+}
+
+static void shell_snow_tick(void)
+{
+	int i, x;
+
+	q_puts("\x1b" "7");
+	for (i = 0; i < (int)ARRAY_SIZE(shell_flakes); i++)
+		if (shell_snow_under[i])
+			shell_snow_at(shell_flakes[i].y, shell_flakes[i].x, ' ');
+	for (x = 0; x < COLS; x++)
+		if (shell_snow_ground[x] != ' ')
+			shell_snow_at(SHELL_SNOW_ROWS + 1, x + 1, ' ');
+	if (!shell_snow_snapshot()) {
+		q_puts("\x1b" "8");
+		return;
+	}
+	for (i = 0; i < (int)ARRAY_SIZE(shell_flakes); i++) {
+		struct shell_flake *flake = &shell_flakes[i];
+
+		flake->y += flake->speed;
+		if (flake->y > SHELL_SNOW_ROWS) {
+			if (shell_snow_cell(SHELL_SNOW_ROWS, flake->x - 1) == ' ')
+				shell_snow_ground[flake->x - 1] = '.';
+			flake->x = 1 + (int)(shell_snow_rand() % (COLS - 1));
+			flake->y = 1;
+			flake->speed = 1 + (int)(shell_snow_rand() % 2);
+		}
+		if (shell_snow_cell(flake->y - 1, flake->x - 1) == ' ') {
+			shell_snow_under[i] = 1;
+			shell_snow_at(flake->y, flake->x, '*');
+		} else {
+			shell_snow_under[i] = 0;
+		}
+	}
+	q_puts(C_SNOW);
+	for (x = 0; x < COLS; x++)
+		if (shell_snow_ground[x] == '.')
+			shell_snow_at(SHELL_SNOW_ROWS + 1, x + 1, '.');
+	q_puts(C_RESET);
+	q_puts("\x1b" "8");
+}
 
 /* ---- small helpers --------------------------------------------------- */
 
@@ -371,6 +489,31 @@ static int cmd_cp(int argc, char **argv)
 	return copy_file("cp", argv[1], argv[2]);
 }
 
+static int cmd_install(int argc, char **argv)
+{
+	const char *base;
+	char target[PATH_MAX_LEN];
+
+	if (argc < 2 || argc > 3) {
+		q_puts("usage: install <file> [game-name]\n");
+		return 1;
+	}
+	base = strrchr(argv[1], '/');
+	base = base ? base + 1 : argv[1];
+	if (!base[0] || strchr(argc == 3 ? argv[2] : base, '/') ||
+	    strlen(argc == 3 ? argv[2] : base) > VFS_NAME_MAX) {
+		q_puts("install: invalid game name\n");
+		return 1;
+	}
+	snprintf(target, sizeof(target), "/games/%s",
+		 argc == 3 ? argv[2] : base);
+	if (!is_dir("/games")) {
+		q_puts("install: /games is not mounted\n");
+		return 1;
+	}
+	return copy_file("install", argv[1], target);
+}
+
 static int cmd_mv(int argc, char **argv)
 {
 	char abs[PATH_MAX_LEN];
@@ -549,14 +692,14 @@ static int cmd_crypto(int argc, char **argv)
 	long r = hix_crypto_selftest();
 
 	if (r == -ENOSYS) {
-		q_puts("crypto: the Rust module is not built into this kernel\n");
+		q_puts("crypto: unavailable\n");
 		return 1;
 	}
 	if (r) {
 		q_printf("crypto: self-test FAILED (%ld)\n", r);
 		return 1;
 	}
-	q_puts("crypto: ChaCha20-Poly1305 self-test ok (Rust, ring 0)\n");
+	q_puts("crypto: ChaCha20-Poly1305 self-test ok (C, ring 0)\n");
 	return 0;
 }
 
@@ -935,6 +1078,172 @@ static int cmd_history(int argc, char **argv)
 	return 0;
 }
 
+static int cmd_wifi(int argc, char **argv)
+{
+	struct hix_wifi_cfg cfg;
+	struct hix_net_req req;
+	char buf[256];
+	long r;
+
+	memset(&cfg, 0, sizeof(cfg));
+	memset(&req, 0, sizeof(req));
+	req.abi = HIX_NET_ABI;
+
+	if (argc < 2 || strcmp(argv[1], "status") == 0) {
+		req.buf = &cfg;
+		req.len = sizeof(cfg);
+		r = qubix_sys_net(HIX_NET_OP_WIFI_STATUS, &req);
+		if (r < 0) {
+			q_printf("wifi: error %ld\n", r);
+			return 1;
+		}
+		if (cfg.state == HIX_WIFI_STATE_CONNECTED)
+			q_printf("wifi: connected ssid='%s' login='%s' rssi=%u\n",
+				 cfg.ssid, cfg.login[0] ? cfg.login : "-",
+				 cfg.rssi);
+		else
+			q_puts("wifi: disconnected\n");
+		return 0;
+	}
+	if (strcmp(argv[1], "connect") == 0) {
+		if (argc < 3) {
+			q_puts("usage: wifi connect <ssid> [login] [password]\n");
+			return 1;
+		}
+		strlcpy(cfg.ssid, argv[2], sizeof(cfg.ssid));
+		if (argc >= 4)
+			strlcpy(cfg.login, argv[3], sizeof(cfg.login));
+		if (argc >= 5)
+			strlcpy(cfg.password, argv[4], sizeof(cfg.password));
+		req.buf = &cfg;
+		req.len = sizeof(cfg);
+		r = qubix_sys_net(HIX_NET_OP_WIFI_CONNECT, &req);
+		if (r < 0) {
+			q_printf("wifi: connect failed (%ld)\n", r);
+			return 1;
+		}
+		q_printf("wifi: connected to '%s'\n", cfg.ssid);
+		return 0;
+	}
+	if (strcmp(argv[1], "disconnect") == 0) {
+		qubix_sys_net(HIX_NET_OP_WIFI_DISCONNECT, &req);
+		q_puts("wifi: disconnected\n");
+		return 0;
+	}
+	if (strcmp(argv[1], "send") == 0 && argc >= 3) {
+		req.buf = argv[2];
+		req.len = (unsigned int)strlen(argv[2]);
+		r = qubix_sys_net(HIX_NET_OP_SEND, &req);
+		if (r < 0) {
+			q_printf("wifi: send failed (%ld)\n", r);
+			return 1;
+		}
+		q_printf("wifi: sent %ld bytes\n", r);
+		return 0;
+	}
+	if (strcmp(argv[1], "recv") == 0) {
+		req.buf = buf;
+		req.len = sizeof(buf) - 1;
+		r = qubix_sys_net(HIX_NET_OP_RECV, &req);
+		if (r <= 0) {
+			q_puts("wifi: no data\n");
+			return 0;
+		}
+		buf[r] = '\0';
+		q_printf("wifi: recv %ld bytes: %s\n", r, buf);
+		return 0;
+	}
+	q_puts("usage: wifi [status|connect <ssid> [login] [pass]|disconnect|send <txt>|recv]\n");
+	return 1;
+}
+
+static int cmd_fps(int argc, char **argv)
+{
+	struct steel_frame_stats st;
+
+	if (argc >= 2) {
+		if (strcmp(argv[1], "off") == 0) {
+			steel_set_fps_limit(0);
+		} else {
+			long v = 0;
+			const char *p = argv[1];
+
+			while (*p >= '0' && *p <= '9')
+				v = v * 10 + (*p++ - '0');
+			steel_set_fps_limit((u32)v);
+		}
+	}
+	steel_get_frame_stats(&st);
+	q_printf("steel: fps_limit=%u delay=%ums presented=%u dropped=%u\n",
+		 st.fps_limit, st.frame_delay_ms,
+		 st.frames_presented, st.frames_dropped);
+	return 0;
+}
+
+static void run_line(const char *line);
+
+static int cmd_demo(int argc, char **argv)
+{
+	char abs[PATH_MAX_LEN];
+	char line[SH_LINE_MAX];
+	const char *path = argc > 1 ? argv[1] : "/bin/demo.hix";
+	long fd, n;
+	int len = 0, rc = 0;
+
+	if (argc > 2) {
+		q_puts("usage: demo [file]\n");
+		return 1;
+	}
+	if (!full_path("demo", path, abs))
+		return 1;
+	fd = q_open(abs, O_RDONLY);
+	if (fd < 0) {
+		q_printf("demo: %s: error %ld\n", path, fd);
+		return 1;
+	}
+	for (;;) {
+		char c;
+
+		n = q_read((int)fd, &c, 1);
+		if (n < 0) {
+			q_printf("demo: %s: read error %ld\n", path, n);
+			rc = 1;
+			break;
+		}
+		if (!n || c == '\n') {
+			int start = 0;
+			bool ran = false;
+
+			line[len] = '\0';
+			while (line[start] == ' ' || line[start] == '\t')
+				start++;
+			if (line[start] && line[start] != '#') {
+				run_line(line + start);
+				ran = true;
+			}
+			if (ran && last_status) {
+				q_printf("demo: stopped with status %d\n", last_status);
+				rc = last_status;
+				break;
+			}
+			len = 0;
+			if (!n)
+				break;
+			continue;
+		}
+		if (c == '\r')
+			continue;
+		if (len + 1 >= (int)sizeof(line)) {
+			q_puts("demo: line too long\n");
+			rc = 1;
+			break;
+		}
+		line[len++] = c;
+	}
+	q_close((int)fd);
+	return rc;
+}
+
 static int cmd_help(int argc, char **argv);
 
 /* ---- the command table ----------------------------------------------- */
@@ -949,7 +1258,7 @@ static const struct builtin builtins[] = {
 	{ "help", cmd_help, "this list" },
 	{ "uname", cmd_uname, "uname [-a]: system name" },
 	{ "uptime", cmd_uptime, "time since boot" },
-	{ "crypto", cmd_crypto, "run the Rust crypto self-test" },
+	{ "crypto", cmd_crypto, "run the C ChaCha20-Poly1305 self-test" },
 	{ "hixfetch", cmd_hixfetch, "a logo and facts about the system" },
 	{ "kill", cmd_kill, "kill <pid>: end a process (at its next system call)" },
 	{ "date", cmd_date, "date and time (UTC)" },
@@ -972,6 +1281,7 @@ static const struct builtin builtins[] = {
 	{ "rm", cmd_rm, "rm <path>" },
 	{ "touch", cmd_touch, "touch <file>: create an empty file" },
 	{ "cp", cmd_cp, "cp <from> <to>" },
+	{ "install", cmd_install, "install <file> [game-name]: persist a game in /games" },
 	{ "mv", cmd_mv, "mv <from> <to>" },
 	{ "wc", cmd_wc, "wc <file>: lines, words, bytes" },
 	{ "head", cmd_head, "head [-n lines] <file>" },
@@ -984,6 +1294,9 @@ static const struct builtin builtins[] = {
 	{ "ipc", cmd_ipc, "port IPC demo: client and server processes" },
 	{ "desk", cmd_desk, "desk [program]: the desktop" },
 	{ "gfx", cmd_gfx, "steel graphics demo" },
+	{ "fps", cmd_fps, "fps [N|off]: steel render delay / FPS limit" },
+	{ "wifi", cmd_wifi, "wifi [status|connect|disconnect|send|recv]" },
+	{ "demo", cmd_demo, "demo [file]: run a text script line by line" },
 	{ "clear", cmd_clear, "clear the screen (Ctrl-L too)" },
 	{ "splash", cmd_splash, "splash [seconds]: show the boot start screen again" },
 	{ "screensaver", cmd_screensaver, "screensaver [stars|matrix|clock|blank]: idle screen" },
@@ -1001,17 +1314,30 @@ static int cmd_help(int argc, char **argv)
 {
 	size_t i;
 
-	q_puts("commands:\n");
-	for (i = 0; i < ARRAY_SIZE(builtins); i++)
-		q_printf("  %-8s %s\n", builtins[i].name, builtins[i].help);
-	q_puts("\nprograms on the desktop can be typed by name: hub files notes\n"
-	       "calc clock sysinfo tasks term mines reversi snake bricks chess\n"
-	       "\nediting: arrows, Home/End, Del, Ctrl-A/E/K/U/W, Up/Down history,\n"
-	       "Tab completes commands and file names.\n"
-	       "syntax: 'quotes', \"quotes with $VAR\", ; && ||, # comment.\n");
-	q_printf("screensaver: %s after %d seconds idle (any key wakes it);\n"
-		 "  'screensaver NAME' runs one now.\n",
-		 hix_boot.screensaver, hix_boot.screensaver_timeout);
+	if (argc >= 2) {
+		for (i = 0; i < ARRAY_SIZE(builtins); i++) {
+			if (strcmp(builtins[i].name, argv[1]) == 0) {
+				q_printf(C_CYAN "%s" C_RESET " - %s\n",
+					 builtins[i].name, builtins[i].help);
+				return 0;
+			}
+		}
+		q_printf("help: unknown command '%s'\n", argv[1]);
+		return 1;
+	}
+
+	q_puts(C_CYAN "hiX Shell" C_RESET "  (use 'help <cmd>' for details)\n"
+	       "------------------------------------------------------------------------\n"
+	       " System : uname uptime date mem free ps top kill dmesg irqs sysctl\n"
+	       "          hixfetch devtree registry tweak crypto wifi\n"
+	       " Files  : ls cd pwd cat echo mkdir rm touch cp install mv wc head grep\n"
+	       " Shell  : help set unset history progs run ipc demo clear sleep true false\n"
+	       " Video  : desk gfx fps splash screensaver\n"
+	       " Power  : crash panic reboot halt exit\n"
+	       " Apps   : hub files notes calc clock sysinfo tasks term\n"
+	       "          mines reversi snake bricks chess\n"
+	       "------------------------------------------------------------------------\n"
+	       " Keys   : Tab complete | Up/Dn history | Ctrl-L clear | ; && || #comm\n");
 	return 0;
 }
 
@@ -1105,9 +1431,9 @@ static void run_line(const char *line)
 
 static int prompt_text(char *out, size_t size)
 {
-	snprintf(out, size, "%shix" C_RESET ":" C_CYAN "%s" C_RESET "# ",
+	snprintf(out, size, "%shix" C_RESET ":" C_CYAN "%s" C_RESET "$ ",
 		 last_status ? C_RED : C_GREEN, cwd);
-	/* visible width: "hix" ":" cwd "# " */
+	/* visible width: "hix" ":" cwd "$ " */
 	return 3 + 1 + (int)strlen(cwd) + 2;
 }
 
@@ -1205,36 +1531,56 @@ static bool read_line(char *out, size_t size)
 {
 	char prompt[160];
 	unsigned long idle_ms = (unsigned long)hix_boot.screensaver_timeout * 1000;
+	unsigned long snow_start;
+	bool snow_arm = true;
 	int width = prompt_text(prompt, sizeof(prompt));
 	bool ok = true;
 
 	se_begin(&edit, COLS - 1 - width);
-	q_ioctl(0, TTY_SETTIMEOUT, idle_ms);
+	shell_snow_start();
+	snow_start = (unsigned long)q_steelctl(STEEL_CTL_MSEC, 0, 0, 0);
+	q_ioctl(0, TTY_SETTIMEOUT, 100);
 	q_ioctl(0, TTY_SETRAW, 1);
 	redraw(prompt);
+	shell_snow_arm();
+	snow_arm = false;
 	for (;;) {
 		int key = 0, act;
 		long n = q_read(0, &key, sizeof(key));
 
-		if (n == -ETIMEDOUT && idle_ms) {
+		if (n == -ETIMEDOUT) {
 			int status;
 			long pid;
 
-			/* nobody typed for a while: hand the screen over */
-			q_ioctl(0, TTY_SETTIMEOUT, 0);
-			q_ioctl(0, TTY_SETRAW, 0);
-			q_puts("\n");
-			pid = q_spawn("screensaver");
-			if (pid >= 0)
-				q_wait4(pid, &status);
-			q_ioctl(0, TTY_SETTIMEOUT, idle_ms);
-			q_ioctl(0, TTY_SETRAW, 1);
-			q_puts("\x1b[2J");
+			shell_snow_tick();
+			if (idle_ms &&
+			    (unsigned long)q_steelctl(STEEL_CTL_MSEC, 0, 0, 0) -
+			    snow_start >= idle_ms) {
+				/* nobody typed for a while: hand the screen over */
+				q_ioctl(0, TTY_SETTIMEOUT, 0);
+				q_ioctl(0, TTY_SETRAW, 0);
+				q_puts("\n");
+				pid = q_spawn("screensaver");
+				if (pid >= 0)
+					q_wait4(pid, &status);
+				q_ioctl(0, TTY_SETTIMEOUT, 100);
+				q_ioctl(0, TTY_SETRAW, 1);
+				shell_snow_start();
+				snow_start = (unsigned long)
+					q_steelctl(STEEL_CTL_MSEC, 0, 0, 0);
+				snow_arm = true;
+			}
 			redraw(prompt);
+			if (snow_arm) {
+				shell_snow_arm();
+				snow_arm = false;
+			}
 			continue;
 		}
 		if (n < (long)sizeof(key))
 			continue;
+		snow_start = (unsigned long)q_steelctl(STEEL_CTL_MSEC, 0, 0, 0);
+		shell_snow_clear();
 		act = se_key(&edit, key);
 		if (act == SE_ENTER) {
 			q_puts("\n");
@@ -1250,14 +1596,19 @@ static bool read_line(char *out, size_t size)
 			edit.buf[0] = '\0';
 			break;
 		}
-		if (act == SE_CLEAR)
+		if (act == SE_CLEAR) {
 			q_puts("\x1b[2J");
-		else if (act == SE_TAB)
+			shell_snow_arm();
+		} else if (act == SE_TAB) {
 			complete(prompt);
-		else
+			shell_snow_arm();
+		} else {
 			redraw(prompt);
+			shell_snow_arm();
+		}
 	}
 	q_ioctl(0, TTY_SETRAW, 0);
+	shell_snow_clear();
 	strlcpy(out, edit.buf, size);
 	return ok;
 }

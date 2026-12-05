@@ -8,6 +8,7 @@
  * Everything goes through libq, like any other qubix program.
  */
 #include <hix/kernel.h>
+#include <hix/bootconfig.h>
 #include <qubix/libq.h>
 #include <desk/desk.h>
 
@@ -90,7 +91,9 @@ int desk_main(int argc, char **argv)
 {
 	int info[2] = { 0, 0 };
 	int gfx[6];
-	long ret = q_steelctl(STEEL_CTL_GRAB, STEEL_GRAB_PIXELS, 0, 0);
+	long ret = q_steelctl(STEEL_CTL_GRAB,
+			      !strcmp(hix_boot.graphics, "platinum") ?
+			      STEEL_GRAB_PIXELS : 0, 0, 0);
 
 	if (ret < 0) {
 		q_printf("desk: cannot take the display (%ld)\n", ret);

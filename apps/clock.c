@@ -231,20 +231,20 @@ static void clk_paint(struct win *w, struct steel_surface *c)
 			int py = cy - sin60[(i + 15) % 60] * ry / 1000;
 
 			steel_put(c, px, py, i % 15 ? 0xF9 : 0xFE,
-				  STEEL_ATTR(STEEL_BLACK, STEEL_WHITE));
+				  STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 		}
 		hand(c, cx, cy, rx, ry, (hh % 12) * 5 + mm / 12, 55, 0xDB,
-		     STEEL_ATTR(STEEL_BLUE, STEEL_WHITE));
+		     STEEL_ATTR(STEEL_BLUE, STEEL_BLACK));
 		hand(c, cx, cy, rx, ry, mm, 85, 0xB2,
-		     STEEL_ATTR(STEEL_BLACK, STEEL_WHITE));
+		     STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 		hand(c, cx, cy, rx, ry, ss, 90, 0xFA,
-		     STEEL_ATTR(STEEL_RED, STEEL_WHITE));
-		steel_put(c, cx, cy, 0xFE, STEEL_ATTR(STEEL_BLACK, STEEL_WHITE));
+		     STEEL_ATTR(STEEL_RED, STEEL_BLACK));
+		steel_put(c, cx, cy, 0xFE, STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 		steel_puts(c, (c->w - (int)strlen(buf)) / 2, c->h - 1, buf, A_WIN);
 	} else {
 		snprintf(buf, sizeof(buf), "%02d:%02d:%02d", hh, mm, ss);
 		steel_puts(c, (c->w - 8) / 2, c->h / 2 - 1, buf,
-			   STEEL_ATTR(STEEL_BLUE, STEEL_WHITE));
+			   STEEL_ATTR(STEEL_BLUE, STEEL_BLACK));
 		snprintf(buf, sizeof(buf), "%s %d %s %d", dow[days % 7], d,
 			 mon[mo - 1], y);
 		steel_puts(c, (c->w - (int)strlen(buf)) / 2, c->h / 2 + 1, buf, A_WIN);
@@ -266,8 +266,7 @@ const struct app app_clock = {
 	.name = "clock",
 	.title = "Clock",
 	.icon = { " \xDA\xC4\xC4\xBF ", " \xC0\xC4\xC4\xD9 " },
-	.icon_attr = { STEEL_ATTR(STEEL_BLACK, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_BLACK, STEEL_WHITE) },
+	.icon_attr = { A_WIN, A_WIN },
 	.cw = 30, .ch = 15,
 	.flags = APP_SINGLE,
 	.tick_ms = 500,			/* the wake-up repaints the face */

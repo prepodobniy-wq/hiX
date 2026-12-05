@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# One-command QEMU demo runner:
+#   scripts/run_qemu
+#   scripts/run_qemu --add build/user/apps/primes.elf:guestgame
+#   scripts/run_qemu --reset-disk --add game.elf:game
+set -euo pipefail
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+BUILD="$ROOT/build"
+DISK=${HIX_DISK:-"$BUILD/hix-demo.img"}
+QEMU=${QEMU:-qemu-system-i386}
+SIZE_MIB=${HIX_DISK_SIZE_MIB:-16}
+NO_BUILD=0
+RESET_DISK=0
+SERIAL=1
+APPEND=
+GAMES=()
+GAME_ARCHIVE=
+
+usage()
+{
+	cat <<EOF
+usage: scripts/run_qemu [options]
+
+  --add FILE:NAME       add a host-built ring 3 ELF to the disk image
+  --game-archive FILE   extract a user-supplied DOS game archive into /games
+  --disk FILE           use this persistent HIXFS image
+  --size-mib N          size for a newly-created image (default: $SIZE_MIB)
+  --reset-disk          recreate the image before adding games
+  --append STRING       pass a kernel command line
+  --no-build            do not build build/hix.elf
+  --no-serial           do not attach COM1 to this terminal
+  -h, --help            show this help
+EOF
+}
+
+die()
+{
+	echo "run_qemu: $*" >&2
+	exit 1
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--add)
+		[ $# -ge 2 ] || die "--add needs FILE:NAME"
+		GAMES+=("$2")
+		shift 2
+		;;
+	--game-archive)
+		[ $# -ge 2 ] || die "--game-archive needs an archive"
+		GAME_ARCHIVE=$2
+		shift 2
+		;;
+	--disk)
+		[ $# -ge 2 ] || die "--disk needs a path"
+		DISK=$2
+		shift 2
+		;;
+	--size-mib)
+		[ $# -ge 2 ] || die "--size-mib needs a number"
+		SIZE_MIB=$2
+		shift 2
+		;;
+	--reset-disk)
+		RESET_DISK=1
+		shift
+		;;
+	--append)
+		[ $# -ge 2 ] || die "--append needs a string"
+		APPEND=$2
+		shift 2
+		;;
+	--no-build)
+		NO_BUILD=1
+		shift
+		;;
+	--no-serial)
+		SERIAL=0
+		shift
+		;;
+	-h|--help)
+		usage
+		exit 0
+		;;
+	*)
+		die "unknown option: $1"
+		;;
+	esac
+done
+
+command -v "$QEMU" >/dev/null 2>&1 || die "$QEMU not found"
+command -v python3 >/dev/null 2>&1 || die "python3 not found"
+
+if [ "$NO_BUILD" = 0 ] && [ ! -s "$BUILD/hix.elf" ]; then
+	make -C "$ROOT" kernel
+fi
+[ -s "$BUILD/hix.elf" ] || die "missing $BUILD/hix.elf; run make first or omit --no-build"
+
+new_disk=0
+if [ "$RESET_DISK" = 1 ] || [ ! -s "$DISK" ]; then
+	mkdir -p "$(dirname -- "$DISK")"
+	python3 "$ROOT/scripts/mkfs.py" "$DISK" --size-mib "$SIZE_MIB"
+	new_disk=1
+fi
+
+GAME_FILES=()
+if [ -n "$GAME_ARCHIVE" ]; then
+	[ "$RESET_DISK" = 1 ] || [ "$new_disk" = 1 ] ||
+		die "--game-archive requires --reset-disk to avoid replacing the image unexpectedly"
+	stage=$(mktemp -d)
+	trap 'rm -rf "$stage"' EXIT
+	mapfile -t GAME_FILES < <(python3 "$ROOT/scripts/gamepack.py" "$GAME_ARCHIVE" --stage "$stage")
+fi
+
+if [ "${#GAMES[@]}" -gt 0 ] || [ "${#GAME_FILES[@]}" -gt 0 ]; then
+	[ "$RESET_DISK" = 1 ] || [ "$new_disk" = 1 ] ||
+		die "--add and --game-archive require --reset-disk to avoid replacing the image unexpectedly"
+	mkfs_args=("$ROOT/scripts/mkfs.py" "$DISK" --size-mib "$SIZE_MIB")
+	for game in "${GAMES[@]}"; do
+		mkfs_args+=(--add "$game")
+	done
+	for file in "${GAME_FILES[@]}"; do
+		name=$(basename -- "$file")
+		mkfs_args+=(--add "$file:$name")
+	done
+	python3 "${mkfs_args[@]}"
+fi
+
+python3 "$ROOT/scripts/hixfs-check.py" "$DISK"
+
+qemu_args=(-m 128M -kernel "$BUILD/hix.elf"
+	-drive "file=$DISK,format=raw,if=ide")
+[ -n "$APPEND" ] && qemu_args+=(-append "$APPEND")
+[ "$SERIAL" = 1 ] && qemu_args+=(-serial stdio)
+exec "$QEMU" "${qemu_args[@]}"

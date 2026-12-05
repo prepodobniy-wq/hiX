@@ -224,7 +224,7 @@ static void mines_paint(struct win *w, struct steel_surface *c)
 	};
 	struct mw *mw = DESK_PRIV(w, struct mw);
 	struct mines *m = &mw->g;
-	const u8 gray = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 gray = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	char buf[8];
 	int ox = board_x(w), x, y;
 
@@ -260,7 +260,7 @@ static void mines_paint(struct win *w, struct steel_surface *c)
 				attr = STEEL_ATTR(STEEL_BLACK, STEEL_RED);
 				c1 = (char)0x0F, c2 = ' ';
 			} else {
-				attr = STEEL_ATTR(numcol[m->adj[i]], STEEL_WHITE);
+				attr = STEEL_ATTR(numcol[m->adj[i]], STEEL_BLACK);
 				if (m->adj[i])
 					c2 = (char)('0' + m->adj[i]);
 			}
@@ -357,8 +357,8 @@ const struct app app_mines = {
 	.name = "mines",
 	.title = "Minefield",
 	.icon = { "\xB1\xB1\x0F\xB1\xB1\xB1", "\xB1 1 \xB1\x10" },
-	.icon_attr = { STEEL_ATTR(STEEL_DGRAY, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_RED, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_DGRAY, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_RED, STEEL_BLACK) },
 	.cw = 18, .ch = 11,
 	.flags = APP_SINGLE,
 	.tick_ms = 1000,

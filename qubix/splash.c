@@ -23,10 +23,17 @@
 
 #define C_RESET		"\x1b[0m"
 #define C_BORDER	"\x1b[0;36m"
-#define C_LOGO		"\x1b[1;36m"
+#define C_LOGO_W	"\x1b[1;37m"
+#define C_LOGO_R	"\x1b[1;31m"
 #define C_WHITE		"\x1b[1;37m"
 #define C_TEXT		"\x1b[0;37m"
 #define C_DIM		"\x1b[0;90m"
+#define C_TREE		"\x1b[1;32m"
+#define C_ORNAMENT_R	"\x1b[5;1;31m"
+#define C_ORNAMENT_Y	"\x1b[5;1;33m"
+#define C_BORDER_R	"\x1b[1;31m"
+#define C_BORDER_Y	"\x1b[1;33m"
+#define C_BORDER_G	"\x1b[1;32m"
 
 #define LOGO_COL	5
 #define INFO_COL	50
@@ -178,26 +185,29 @@ void hix_big_clock(int row, int hour, int minute, int second)
 
 static void frame(void)
 {
-	char line[IN_WIDTH + 2];
-	char sides[1024];
-	size_t n = 0;
-	int row, i;
+	static const char * const colors[] = {
+		C_BORDER_Y, C_BORDER_G, C_BORDER_R,
+	};
+	int row, col;
 
-	line[0] = '+';
-	for (i = 1; i < IN_WIDTH + 1; i++)
-		line[i] = '-';
-	line[IN_WIDTH + 1] = '+';
+	for (row = 2; row <= 24; row++) {
+		for (col = 2; col <= 79; col++) {
+			bool edge = row == 2 || row == 24 ||
+				    col == 2 || col == 79;
 
-	q_puts(C_BORDER);
-	at(2, 2);
-	q_write(1, line, sizeof(line));
-	at(24, 2);
-	q_write(1, line, sizeof(line));
-	for (row = 3; row <= 23; row++)
-		n += (size_t)snprintf(sides + n, sizeof(sides) - n,
-				      "\x1b[%d;2H|\x1b[%d;79H|", row, row);
-	q_write(1, sides, n);
-	q_puts(C_RESET);
+			if (edge) {
+				const char *color =
+					colors[(row + col) % ARRAY_SIZE(colors)];
+				char glyph = (row == 2 || row == 24) ? '-' : '|';
+
+				if ((row == 2 || row == 24) &&
+				    (col == 2 || col == 79))
+					glyph = '+';
+				at(row, col);
+				q_printf("%s%c" C_RESET, color, glyph);
+			}
+		}
+	}
 }
 
 static void draw_logo(void)
@@ -206,8 +216,10 @@ static void draw_logo(void)
 
 	for (i = 0; i < (int)ARRAY_SIZE(logo); i++) {
 		at(4 + i, LOGO_COL);
-		q_printf(C_LOGO "%s" C_RESET, logo[i]);
+		q_printf("%s%s" C_RESET,
+			 (i & 1) ? C_LOGO_R : C_LOGO_W, logo[i]);
 	}
+
 	at(4, INFO_COL);
 	q_printf(C_WHITE "%s %s" C_RESET, HIX_NAME, HIX_RELEASE);
 	at(5, INFO_COL);
@@ -223,6 +235,28 @@ static void draw_logo(void)
 		q_sysctl("kern.hostname", host, sizeof(host));
 		q_printf(C_DIM "host     %s" C_RESET, host);
 	}
+}
+
+static void draw_tree(void)
+{
+	static const char * const tree[] = {
+		"   *   ", "  /|\\  ", " /***\\ ", "/*****\\",
+		"   |   ", "  _|_  ",
+	};
+	int i;
+
+	for (i = 0; i < (int)ARRAY_SIZE(tree); i++) {
+		at(10 + i, 68);
+		q_printf(C_TREE "%s" C_RESET, tree[i]);
+	}
+	at(12, 69);
+	q_puts(C_ORNAMENT_R "o" C_RESET);
+	at(13, 67);
+	q_puts(C_ORNAMENT_Y "o" C_RESET);
+	at(13, 71);
+	q_puts(C_ORNAMENT_R "o" C_RESET);
+	at(14, 69);
+	q_puts(C_ORNAMENT_Y "o" C_RESET);
 }
 
 static void draw_time(long now)
@@ -244,7 +278,7 @@ static void draw_time(long now)
 static void draw_status(void)
 {
 	char mem[32] = "0";
-	char crypto[80] = "Rust crypto";
+	char crypto[80] = "C crypto";
 	char status[160];
 	unsigned long mib;
 
@@ -252,7 +286,7 @@ static void draw_status(void)
 	mib = simple_strtoul(mem, NULL, 10) / (1024 * 1024);
 	q_sysctl("hix.crypto", crypto, sizeof(crypto));
 	if (strstr(crypto, "unavailable"))
-		strlcpy(crypto, "no Rust crypto", sizeof(crypto));
+		strlcpy(crypto, "no C crypto", sizeof(crypto));
 	else if (strstr(crypto, "failed"))
 		strlcpy(crypto, "crypto self-test failed", sizeof(crypto));
 	else
@@ -322,6 +356,7 @@ int splash_main(int argc, char **argv)
 	q_puts("\x1b[2J");
 	frame();
 	draw_logo();
+	draw_tree();
 	draw_status();
 	at(22, 3);
 	inner_line(22, "press any key to skip", C_DIM);

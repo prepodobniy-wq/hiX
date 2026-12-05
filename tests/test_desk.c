@@ -132,7 +132,7 @@ static long fake_sysctl(const char *name, char *buf, size_t len)
 	else if (!strcmp(name, "hix.platform"))
 		v = "gantry, 12 nodes";
 	else if (!strcmp(name, "hix.desktop"))
-		v = "hix Desktop (steel, Argent)";
+		v = "hix Desktop (steel, Graphite)";
 	else if (!strcmp(name, "hw.ncpu"))
 		v = "1";
 	else if (!strcmp(name, "hw.pagesize"))
@@ -999,7 +999,7 @@ static void test_smooth_drag(void)
 		RUN(ops, NULL);
 		CHECK(!tdev.fl_on && tdev.panel.ntasks == 2);
 		/* the right part of the window is still there: its frame is drawn */
-		CHECK(GFX_R(tmem[300 * 1024 + 40]) > 150);
+		CHECK(GFX_R(tmem[300 * 1024 + 40]) > 20);
 	}
 
 	/* what one frame of the drag costs: only a rough guide, the host is fast */
@@ -1066,7 +1066,8 @@ static void test_panels(void)
 	CHECK(!strcmp(tdev.panel.menu[1].label, "Computer"));
 	CHECK(!strcmp(tdev.panel.clock, "08:44"));
 	CHECK(tdev.panel.ntasks == 1 && (tdev.panel.task[0].flags & PT_ACTIVE));
-	CHECK(GFX_R(tmem[12 * 1024 + 600]) > 190);		/* the top bar is light */
+	CHECK(GFX_R(tmem[12 * 1024 + 600]) >= 40 &&
+	      GFX_R(tmem[12 * 1024 + 600]) <= 120);	/* Graphite top bar */
 	CHECK(GFX_R(tmem[(768 - 4) * 1024 + 600]) < 100);	/* no bar below: the desktop */
 
 	tpix_start();

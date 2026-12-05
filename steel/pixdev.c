@@ -4,7 +4,7 @@
 #include <steel/pixdev.h>
 #include <steel/theme.h>
 
-/* the Argent palette: the 16 attribute colours, softened */
+/* the Graphite palette: the 16 attribute colours, softened */
 static const u32 palette[16] = {
 	GFX_RGB(0x1C, 0x1C, 0x20), GFX_RGB(0x2F, 0x5D, 0xA8),
 	GFX_RGB(0x2E, 0x8B, 0x57), GFX_RGB(0x2B, 0x7A, 0x8C),

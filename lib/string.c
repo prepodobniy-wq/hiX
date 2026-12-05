@@ -83,7 +83,7 @@ int memcmp(const void *a, const void *b, size_t n)
 	return 0;
 }
 
-/* compiler-rt/Rust call this legacy spelling for memcmp */
+/* Some freestanding callers use this legacy spelling for memcmp. */
 int bcmp(const void *a, const void *b, size_t n)
 {
 	return memcmp(a, b, n);

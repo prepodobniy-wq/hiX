@@ -4,7 +4,7 @@
  * display). Click a piece and then a square, or drag it. The computer plays
  * the other side at one of four levels; Game/Undo takes moves back.
  *
- * The rules and the computer player are in chess_rules.cpp; this file is the
+ * The rules and the computer player are in chess_rules.c; this file is the
  * board, the pieces, the side panel and the mouse.
  */
 #include <hix/kernel.h>
@@ -830,7 +830,7 @@ static void chess_open(struct win *w, const char *arg)
 
 static void chess_paint(struct win *w, struct steel_surface *c)
 {
-	const u8 attr = STEEL_ATTR(STEEL_BLACK, STEEL_WHITE);
+	const u8 attr = A_WIN;
 
 	if (!w->pix) {
 		steel_puts(c, 2, 2, "Chess is drawn in pixels.", attr);

@@ -14,7 +14,7 @@
  * A cell is 32 bit. The low 16 bits are the VGA text mode layout: character
  * in the low byte, colour attribute in the high byte (code page 437 glyphs).
  * The upper 16 bits are the cell's "role" and a role-specific value: text
- * displays ignore them, the pixel display (steel/theme.cpp) draws a cell with
+ * displays ignore them, the pixel display (steel/theme.c) draws a cell with
  * a role as a piece of the desktop theme instead of as a character.
  */
 #ifndef _STEEL_STEEL_H
@@ -110,6 +110,19 @@ struct steel_device *steel_get_device(void);
 /* send a surface to the display; no-op without a device */
 void steel_present(const struct steel_surface *s);
 void steel_set_cursor(int x, int y, bool visible);
+
+struct steel_frame_stats {
+	u32 fps_limit;		/* 0 = unlimited */
+	u32 frame_delay_ms;	/* minimum ms between frames */
+	u32 frames_presented;
+	u32 frames_dropped;
+};
+
+void steel_set_fps_limit(u32 fps);
+void steel_set_frame_delay_ms(u32 ms);
+u32 steel_get_fps_limit(void);
+void steel_get_frame_stats(struct steel_frame_stats *out);
+void steel_present_force(const struct steel_surface *s);
 
 /* ---- command buffers ------------------------------------------------- */
 

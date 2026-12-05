@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * hix crypto ABI: the small language-neutral surface between ring 3, qubix
- * and the Rust modules in the kernel. See docs/CRYPTO.md.
+ * and the C crypto implementation in the kernel.
  *
  *   r = SYS_crypto(op, &req);
  *

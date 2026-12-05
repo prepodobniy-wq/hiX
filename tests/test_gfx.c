@@ -245,7 +245,7 @@ static void test_theme(void)
 	int i;
 	u32 plain, shadowed, stripe_a, stripe_b;
 
-	printf("-- the Argent theme\n");
+	printf("-- the Graphite Workstation theme\n");
 	gfx_canvas_init(&fb, W, H, fbmem);
 	pixdev_init(&d, &fb, backmem, spritemem);
 	for (i = 0; i < PIX_COLS * PIX_ROWS; i++)

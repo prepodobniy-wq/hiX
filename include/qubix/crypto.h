@@ -5,7 +5,7 @@
 #include <hix/types.h>
 #include <hix/cryptoabi.h>
 
-/* 1 when the Rust static library was linked into this kernel */
+/* 1 when the C crypto implementation is available */
 int hix_crypto_available(void);
 /* 0 or -errno; safe to call from the shell and from boot */
 int hix_crypto_selftest(void);

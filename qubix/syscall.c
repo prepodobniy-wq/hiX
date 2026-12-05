@@ -23,6 +23,7 @@
 #include <qubix/input.h>
 #include <qubix/libq.h>
 #include <qubix/proc.h>
+#include <qubix/persistfs.h>
 #include <qubix/syscall.h>
 #include <qubix/tty.h>
 #include <steel/steel.h>
@@ -215,7 +216,7 @@ static int sysctl_text(const char *name, char *buf, size_t size)
 				steel_fb_present() ? GFX_SCREEN_H : 25,
 				steel_fb_name());
 	if (!strcmp(name, "hix.desktop"))
-		return snprintf(buf, size, "hix Desktop (steel, Argent)");
+		return snprintf(buf, size, "hix Desktop (steel, Graphite)");
 	if (!strcmp(name, "hix.ps"))
 		return fmt_ps(buf, size);
 	if (!strcmp(name, "hix.procs"))
@@ -299,6 +300,13 @@ static long sys_open(const char *upath, int flags)
 	fd = proc_fd_alloc(p, f);
 	if (fd < 0)
 		vfs_close(f);
+	if (fd >= 0 && (flags & (O_CREAT | O_TRUNC))) {
+		err = persistfs_sync();
+		if (err) {
+			proc_fd_close(p, fd);
+			return err;
+		}
+	}
 	return fd;
 }
 
@@ -321,7 +329,15 @@ static long sys_write(int fd, const char *buf, size_t len)
 		return -EBADF;
 	if (len && !user_rok(buf, len))
 		return -EFAULT;
-	return vfs_write(f, buf, len);
+	{
+		long ret = vfs_write(f, buf, len);
+		int sync_ret;
+
+		if (ret < 0)
+			return ret;
+		sync_ret = persistfs_sync();
+		return sync_ret ? sync_ret : ret;
+	}
 }
 
 static long sys_path_op(const char *upath, int (*op)(const char *))
@@ -329,7 +345,12 @@ static long sys_path_op(const char *upath, int (*op)(const char *))
 	char path[VFS_PATH_MAX];
 	int err = copy_str(path, upath, sizeof(path));
 
-	return err ? err : op(path);
+	if (err)
+		return err;
+	err = op(path);
+	if (!err)
+		err = persistfs_sync();
+	return err;
 }
 
 static long sys_getdirentries(const char *upath, struct dirent_rec *out,
@@ -481,6 +502,25 @@ static long sys_steelctl(long op, long a, long b, long c)
 	}
 	if (op == STEEL_CTL_MSEC)
 		return (long)(clock_uptime_ms() & 0x7FFFFFFF);
+	if (op == STEEL_CTL_FPS_LIMIT) {
+		if (b > 0)
+			steel_set_frame_delay_ms((u32)b);
+		else
+			steel_set_fps_limit((u32)a);
+		return (long)steel_get_fps_limit();
+	}
+	if (op == STEEL_CTL_CONSOLE_GET) {
+		struct steel_surface *screen = steel_con_surface();
+		size_t bytes;
+
+		if (!screen || b != screen->w || c != screen->h)
+			return -EINVAL;
+		bytes = (size_t)b * (size_t)c * sizeof(steel_cell_t);
+		if (!user_ok((const void *)a, bytes))
+			return -EFAULT;
+		memcpy((void *)a, screen->cells, bytes);
+		return 0;
+	}
 	if (!dev)
 		return -ENODEV;
 
@@ -670,9 +710,19 @@ void qubix_syscall(struct pt_regs *r)
 		case SYS_open: case SYS_lseek: case SYS_getdirentries:
 		case SYS_gettimeofday: case SYS_mkdir: case SYS_unlink:
 		case SYS_wait4: case SYS_posix_spawn: case SYS_sysctlbyname:
-		case SYS_kill: case SYS_crypto: case AE_clock_sleep:
-		case AE_swtch:
+		case SYS_kill: case SYS_crypto: case SYS_net:
+		case AE_clock_sleep: case AE_swtch:
 			break;
+		case SYS_steelctl:
+			if (a1 == STEEL_CTL_MSEC || a1 == STEEL_CTL_FPS_LIMIT ||
+			    a1 == STEEL_CTL_GRAB || a1 == STEEL_CTL_UNGRAB ||
+			    a1 == STEEL_CTL_EVENT || a1 == STEEL_CTL_GFXINFO ||
+			    a1 == STEEL_CTL_CLIENT_SET ||
+			    a1 == STEEL_CTL_CLIENT_CLEAR ||
+			    a1 == STEEL_CTL_CLIENT_DIRTY)
+				break;
+			r->eax = (u32)-EPERM;
+			return;
 		default:
 			r->eax = (u32)-ENOSYS;
 			return;
@@ -745,6 +795,9 @@ void qubix_syscall(struct pt_regs *r)
 	case SYS_crypto:
 		ret = qubix_sys_crypto(a1, (struct hix_crypto_req *)a2);
 		break;
+	case SYS_net:
+		ret = qubix_sys_net(a1, (struct hix_net_req *)a2);
+		break;
 	case SYS_steelctl:
 		ret = sys_steelctl(a1, a2, a3, a4);
 		break;
@@ -803,16 +856,17 @@ void qubix_init(void)
 	int crypto;
 
 	vfs_init();
+	persistfs_mount();
 	initfs_unpack(user_initfs_start, user_initfs_end - user_initfs_start, "/bin");
 	proc_init();
 	qubix_devices_init();
 	set_syscall_handler(qubix_syscall);
 	crypto = hix_crypto_selftest();
 	if (crypto == -ENOSYS)
-		pr_info("qubix: Rust crypto module not built in\n");
+		pr_info("qubix: C crypto module not built in\n");
 	else if (crypto)
-		pr_warn("qubix: Rust crypto selftest failed (%d)\n", crypto);
+		pr_warn("qubix: C crypto selftest failed (%d)\n", crypto);
 	else
-		pr_info("qubix: Rust crypto up (ChaCha20-Poly1305)\n");
+		pr_info("qubix: C crypto up (ChaCha20-Poly1305)\n");
 	pr_info("qubix up: vfs, processes, %d programs\n", qprogs_count);
 }

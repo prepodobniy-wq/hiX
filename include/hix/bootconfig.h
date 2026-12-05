@@ -30,6 +30,10 @@
 #define HIX_CONFIG_QUIET		0
 #endif
 
+#ifndef HIX_CONFIG_GRAPHICS
+#define HIX_CONFIG_GRAPHICS		"platinum"
+#endif
+
 #ifndef HIX_CONFIG_SCREENSAVER
 #define HIX_CONFIG_SCREENSAVER		"stars"
 #endif
@@ -46,6 +50,7 @@ struct hix_boot_config {
 	bool splash;
 	int splash_seconds;
 	bool quiet;
+	char graphics[12];
 	char screensaver[HIX_SCREENSAVER_NAME_MAX];
 	int screensaver_timeout;
 	char cmdline[HIX_CMDLINE_MAX];

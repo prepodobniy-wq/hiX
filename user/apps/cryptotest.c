@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * cryptotest: exercise the Rust crypto module from ring 3.
+ * cryptotest: exercise the C crypto module from ring 3.
  *
  * This is the template for testing a cipher from another team: keep the
- * request ABI, replace the implementation in rust/hix-core, and run this
- * program (or generate a vector file with scripts/crypto_check.py).
+ * request ABI and run this program against the kernel implementation.
  */
 #include "../sdk/hix.h"
 

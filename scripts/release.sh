@@ -4,9 +4,9 @@
 # Build a release the way the tag should be built:
 #
 #   make clean
-#   make STRICT=1 RUST=1 all       strict C, Rust crypto required, ISO
-#   make verify                    host tests, Rust, crypto, style, frames
-#   scripts/smoke.py --require-rust   boot in QEMU and drive the shell
+#   make STRICT=1 all              strict C build, ISO
+#   make verify                    host tests, crypto, style, frames
+#   scripts/smoke.py               boot in QEMU and drive the shell
 #   dist/hix-<version>/            ELF, ISO, docs, logs, BUILD-INFO
 #   dist/hix-<version>-src.tar.gz  source archive
 #   dist/SHA256SUMS                checksums for both
@@ -28,7 +28,7 @@ DIST=${DIST:-$ROOT/dist}
 OUT=$DIST/hix-$VERSION
 SRC=$DIST/hix-$VERSION-src.tar.gz
 
-for tool in make gcc g++ ld nasm python3 qemu-system-i386 cargo rustc; do
+for tool in make gcc ld nasm python3 qemu-system-i386; do
 	command -v "$tool" >/dev/null 2>&1 ||
 		die "$tool not found; see docs/INSTALL.md"
 done
@@ -36,15 +36,12 @@ if ! command -v grub-mkrescue >/dev/null 2>&1 &&
    ! command -v grub2-mkrescue >/dev/null 2>&1; then
 	die "grub-mkrescue not found; the ISO is part of the release"
 fi
-scripts/rust-available.sh ||
-	die "no i686 Rust core; run 'make rust-sysroot' first"
-
 rm -rf "$OUT" "$SRC"
 mkdir -p "$OUT"
 
-say "strict Rust build ($VERSION)"
+say "strict C build ($VERSION)"
 make clean
-if ! make STRICT=1 RUST=1 all 2>&1 | tee "$OUT/build.log"; then
+if ! make STRICT=1 all 2>&1 | tee "$OUT/build.log"; then
 	die "build failed; see $OUT/build.log"
 fi
 [ -s build/hix.elf ] || die "build/hix.elf is missing"
@@ -56,7 +53,7 @@ if ! make verify 2>&1 | tee "$OUT/verify.log"; then
 fi
 
 say "boot smoke test (QEMU, COM1)"
-if ! python3 scripts/smoke.py --require-rust --logdir "$OUT/smoke" \
+if ! python3 scripts/smoke.py --logdir "$OUT/smoke" \
 	2>&1 | tee "$OUT/smoke.log"; then
 	die "smoke test failed; see $OUT/smoke.log"
 fi
@@ -79,11 +76,9 @@ cp iso/boot/grub/grub.cfg "$OUT/grub.cfg"
 	fi
 	printf 'host: %s\n' "$(uname -srm)"
 	printf 'cc: %s\n' "$(cc --version | head -n 1)"
-	printf 'rustc: %s\n' "$(rustc --version)"
-	printf 'cargo: %s\n' "$(cargo --version)"
 	printf 'qemu: %s\n' "$(qemu-system-i386 --version | head -n 1)"
-	printf 'rust crypto: built in\n'
-	printf 'smoke: passed (scripts/smoke.py --require-rust)\n'
+	printf 'crypto: C ChaCha20-Poly1305\n'
+	printf 'smoke: passed (scripts/smoke.py)\n'
 	printf 'kernel size:\n'
 	size build/hix.elf 2>/dev/null || true
 } > "$OUT/BUILD-INFO"
@@ -91,7 +86,7 @@ cp iso/boot/grub/grub.cfg "$OUT/grub.cfg"
 say "source archive"
 tar --format=gnu -czf "$SRC" \
 	--exclude='./build' --exclude='./dist' --exclude='./.git' \
-	--exclude='./.rust-sysroot' --exclude='./tests/build' \
+	--exclude='./tests/build' \
 	--exclude='*/target' --exclude='*/__pycache__' \
 	--transform "s,^\./,hix-$VERSION/," .
 [ -s "$SRC" ] || die "source archive is empty"

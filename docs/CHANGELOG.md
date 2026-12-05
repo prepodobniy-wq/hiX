@@ -1,6 +1,6 @@
 # Version history
 
-## Unreleased — VMware SVGA II
+## Unreleased — Graphite Workstation
 
 - **VMware graphics fixed (#2).** A native VMware SVGA II driver
   (`15ad:0405`, `drivers/vmware.c`) was added next to the Bochs VBE driver,
@@ -15,6 +15,18 @@
 - New `make gfxcheck` boots QEMU with `-vga std`, `-vga vmware` and
   `-vga cirrus`, starts `desk` and checks the real console: 1024x768 pixel
   frames, a redraw after F9, and a clean return to 720x400 text mode.
+- **Graphite Workstation theme.** The Platinum framebuffer theme now uses
+  graphite chrome, cool bevel highlights and a restrained teal focus color;
+  the existing night wallpaper, cell geometry and pixel client ABI remain
+  unchanged.
+- **Dark client surfaces.** Desktop windows, dialogs and application content
+  now use dark Graphite backgrounds instead of white or light-gray fills while
+  retaining readable light text and colored game surfaces.
+- **Non-executing DOS probe.** `make dosprobe IMAGE=...` inspects COM/MZ
+  images without executing them. Native experiments use ordinary ring-3 ELF
+  programs instead of a DOS compatibility runtime.
+- **Winter console.** Added a `snow` screensaver mode and a small assembly
+  ring-3 snow-catcher game using the existing text-console and syscall ABI.
 
 ## 1.0.0 — first public release after 0.3.4
 Includes local 0.3.5–0.6.1 and brings boot, the ring 3 ABI and release

@@ -8,6 +8,7 @@
 int uexec_hello(int argc, char **argv);	/* prints a line, exits 0 */
 int uexec_fault(int argc, char **argv);	/* reads kernel memory: killed */
 int uexec_probe(int argc, char **argv);	/* tries privileged things: killed */
+int uexec_treeguard(int argc, char **argv);	/* assembly tree defense game */
 
 /* programs in /bin (unpacked from the initfs) */
 bool uexec_exists(const char *name);

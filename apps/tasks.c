@@ -63,7 +63,7 @@ static void tl_paint(struct win *w, struct steel_surface *c)
 		line[n] = '\0';
 		if (row >= 0)
 			steel_puts(c, 1, row, line, row == 0 && t->top == 0 ?
-				   STEEL_ATTR(STEEL_BLUE, STEEL_WHITE) : A_WIN);
+				   STEEL_ATTR(STEEL_BLUE, STEEL_BLACK) : A_WIN);
 		row++;
 		p += n;
 		if (*p == '\n')
@@ -113,8 +113,8 @@ const struct app app_tasks = {
 	.name = "tasks",
 	.title = "Task List",
 	.icon = { "\xDB\xDF\xDF\xDB\xDF\xDF", "\xDB\xDC\xDC\xDB\xDC\xDC" },
-	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_BLUE, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_BLUE, STEEL_BLACK) },
 	.cw = 72, .ch = 16,
 	.flags = APP_SINGLE | APP_RESIZABLE,
 	.tick_ms = 1000,

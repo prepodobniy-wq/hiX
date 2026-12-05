@@ -168,8 +168,8 @@ static void snake_paint(struct win *w, struct steel_surface *c)
 	snprintf(buf, sizeof(buf), " Score %-5u  Best %-5u  Length %-3d%s",
 		 s->score, max(sw->best, s->score), s->len,
 		 sw->paused ? "  [PAUSED]" : "");
-	steel_fill(c, ' ', STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY));
-	steel_puts(c, 0, 0, buf, STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY));
+	steel_fill(c, ' ', STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
+	steel_puts(c, 0, 0, buf, STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 
 	for (y = 0; y < SNAKE_H; y++)
 		for (x = 0; x < SNAKE_W; x++) {
@@ -193,7 +193,7 @@ static void snake_paint(struct win *w, struct steel_surface *c)
 		steel_puts(c, (c->w - (int)strlen(msg)) / 2, c->h / 2, msg,
 			   STEEL_ATTR(STEEL_WHITE, STEEL_RED));
 		steel_puts(c, (c->w - 16) / 2, c->h / 2 + 1, " F2: play again ",
-			   STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY));
+			   STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK));
 	}
 }
 
@@ -269,8 +269,8 @@ const struct app app_snake = {
 	.name = "snake",
 	.title = "Snake",
 	.icon = { "\xDB\xDB\xDB\xDB\xDB\x03", "\xFA\xFA\xFA\xFA\xFA\xFA" },
-	.icon_attr = { STEEL_ATTR(STEEL_GREEN, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_DGRAY, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_GREEN, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_DGRAY, STEEL_BLACK) },
 	.cw = SNAKE_W * 2, .ch = SNAKE_H + 1,
 	.flags = APP_SINGLE,
 	.tick_ms = 40,

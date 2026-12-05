@@ -25,3 +25,8 @@ global user_probe_start, user_probe_end
 user_probe_start:
 	incbin	"probe.elf"
 user_probe_end:
+
+global user_treeguard_start, user_treeguard_end
+user_treeguard_start:
+	incbin	"treeguard.elf"
+user_treeguard_end:

@@ -5,6 +5,7 @@
  *   stars   a slowly falling starfield
  *   matrix  the falling green glyph rain
  *   clock   a large UTC clock with the date
+ *   snow    falling snow over a settled winter ground
  *   blank   just a dark screen
  *
  * Any key leaves the screensaver. The shell starts one after the configured
@@ -258,6 +259,59 @@ static void run_blank(void)
 		;
 }
 
+/* ---- snow ------------------------------------------------------------ */
+
+struct flake {
+	int x, y, speed;
+};
+
+static struct flake flakes[42];
+static char snow_ground[SV_COLS + 1];
+
+static void run_snow(void)
+{
+	int i, x;
+
+	q_puts("\x1b[2J\x1b[H");
+	memset(snow_ground, ' ', SV_COLS);
+	snow_ground[SV_COLS] = '\0';
+	for (i = 0; i < (int)ARRAY_SIZE(flakes); i++) {
+		flakes[i].x = 1 + (int)(rnd() % SV_COLS);
+		flakes[i].y = 1 + (int)(rnd() % (SV_ROWS - 2));
+		flakes[i].speed = 1 + (int)(rnd() % 2);
+	}
+	q_puts(C_LCYAN);
+	at(1, 25);
+	q_puts("winter console");
+	q_puts(C_RESET);
+	q_ioctl(0, TTY_SETTIMEOUT, 20);
+	while (!key_now()) {
+		for (i = 0; i < (int)ARRAY_SIZE(flakes); i++) {
+			struct flake *f = &flakes[i];
+
+			at(f->y, f->x);
+			q_puts(" ");
+			f->y += f->speed;
+			if (f->y >= SV_ROWS - 1) {
+				if (snow_ground[f->x - 1] == ' ')
+					snow_ground[f->x - 1] = '.';
+				f->x = 1 + (int)(rnd() % SV_COLS);
+				f->y = 2;
+				f->speed = 1 + (int)(rnd() % 2);
+			}
+			at(f->y, f->x);
+			q_puts(C_WHITE "*");
+			q_puts(C_RESET);
+		}
+		at(SV_ROWS, 1);
+		q_puts(C_WHITE);
+		for (x = 0; x < SV_COLS; x++)
+			q_printf("%c", snow_ground[x] == '.' ? '.' : ' ');
+		q_puts(C_RESET);
+		q_sleep_ms(100);
+	}
+}
+
 /* ---- entry ----------------------------------------------------------- */
 
 int screensaver_main(int argc, char **argv)
@@ -277,12 +331,14 @@ int screensaver_main(int argc, char **argv)
 		run_matrix();
 	else if (!strcmp(name, "clock"))
 		run_clock();
+	else if (!strcmp(name, "snow"))
+		run_snow();
 	else if (!strcmp(name, "blank"))
 		run_blank();
 	else {
 		q_ioctl(0, TTY_SETRAW, 0);
 		q_printf("screensaver: unknown '%s' "
-			 "(stars, matrix, clock, blank)\n", name);
+			 "(stars, matrix, clock, snow, blank)\n", name);
 		return 1;
 	}
 

@@ -162,7 +162,7 @@ static int ipccli_main(int argc, char **argv)
 const struct qprog qprogs[] = {
 	{ "init", "the init process (pid 1)", init_main },
 	{ "splash", "the boot start screen (clock and progress)", splash_main },
-	{ "screensaver", "screensaver [stars|matrix|clock|blank]", screensaver_main },
+	{ "screensaver", "screensaver [stars|matrix|clock|snow|blank]", screensaver_main },
 	{ "sh", "the shell", sh_main },
 	{ "hello", "print arguments and pids", hello_main },
 	{ "spin", "spin [seconds]: busy loop", spin_main },
@@ -171,6 +171,7 @@ const struct qprog qprogs[] = {
 	{ "hello3", "ring 3: say hello through int 0x80", uexec_hello },
 	{ "fault3", "ring 3: touch kernel memory (gets killed)", uexec_fault },
 	{ "probe3", "ring 3: bad pointer, bad syscall, cli", uexec_probe },
+	{ "treeguard", "ring 3 ASM: defend the tree and gifts", uexec_treeguard },
 	{ "desk", "desk [program]: the desktop (windows, games)", desk_main },
 };
 

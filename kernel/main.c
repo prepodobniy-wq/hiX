@@ -21,6 +21,8 @@
 #include <qubix/proc.h>
 #include <qubix/syscall.h>
 
+extern void hix_net_init(void);
+
 static void init_thread(void *arg)
 {
 	(void)arg;
@@ -56,7 +58,6 @@ void hix_start(u32 magic, const struct multiboot_info *mbi)
 	pmm_init(mbi);
 	vm_init();
 	kalloc_init();
-	cxx_init();			/* global C++ objects, if any */
 
 	/* aether: tasks, scheduler, ports */
 	task_init();
@@ -67,6 +68,9 @@ void hix_start(u32 magic, const struct multiboot_info *mbi)
 
 	/* gantry: the registry of the machine, driver matching */
 	gantry_boot();
+
+	/* kernel networking / wifi */
+	hix_net_init();
 
 	/* qubix: processes and syscalls */
 	qubix_init();

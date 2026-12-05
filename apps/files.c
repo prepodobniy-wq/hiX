@@ -160,7 +160,7 @@ static void fm_command(struct win *w, int id)
 static void fm_paint(struct win *w, struct steel_surface *c)
 {
 	struct fm *f = DESK_PRIV(w, struct fm);
-	const u8 bar = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 bar = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	int rows = c->h - 2, i;
 	char info[24];
 
@@ -257,8 +257,8 @@ const struct app app_files = {
 	.name = "files",
 	.title = "Files",
 	.icon = { "\xDC\xDC\xDC\xDC\xDB\xDB", "\xDB\xDB\xDB\xDB\xDB\xDB" },
-	.icon_attr = { STEEL_ATTR(STEEL_BROWN, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_BROWN, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_BROWN, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_BROWN, STEEL_BLACK) },
 	.cw = 50, .ch = 16,
 	.flags = APP_RESIZABLE,
 	.menus = menus, .nmenus = ARRAY_SIZE(menus),

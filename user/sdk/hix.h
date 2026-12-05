@@ -11,6 +11,7 @@
 
 #include "../../include/hix/kitabi.h"
 #include "../../include/hix/cryptoabi.h"
+#include "../../include/hix/netabi.h"
 
 #define HX_SYS_exit	1
 #define HX_SYS_read	3
@@ -28,7 +29,9 @@
 #define HX_SYS_lseek	199
 #define HX_SYS_spawn	244
 #define HX_SYS_sysctl	274
+#define HX_SYS_steelctl	500
 #define HX_SYS_crypto	601
+#define HX_SYS_net	602
 #define HX_SYS_sleep	(-62)
 
 #define HX_O_RDONLY	0
@@ -175,7 +178,7 @@ void hx_puts(const char *s);
 /* %s %c %d %u %x %% with optional width and 0 flag */
 int hx_printf(const char *fmt, ...);
 
-/* crypto: ring 0 Rust modules behind SYS_crypto, see include/hix/cryptoabi.h.
+/* crypto: ring 0 C implementation behind SYS_crypto, see include/hix/cryptoabi.h.
  * The kernel copies all buffers; @req is in/out and returns req->result. */
 static inline long hx_crypto(unsigned int op, struct hix_crypto_req *req)
 {
@@ -190,5 +193,80 @@ long kit_prop_get(const char *key, char *out, hx_size size);
 long kit_prop_set(const char *key, const char *val);	/* keys under "user." */
 long kit_notify_count(const char *topic);
 long kit_notify_post(const char *topic);		/* topics under "user." */
+
+
+/* steel timing & FPS limit */
+#define HX_STEEL_MSEC		6
+#define HX_STEEL_FPS_LIMIT	13
+
+static inline long hx_uptime_ms(void)
+{
+	return hx_syscall(HX_SYS_steelctl, HX_STEEL_MSEC, 0, 0);
+}
+
+static inline long hx_steel_set_fps(unsigned int fps)
+{
+	return hx_syscall(HX_SYS_steelctl, HX_STEEL_FPS_LIMIT, fps, 0);
+}
+
+static inline long hx_steel_set_delay_ms(unsigned int ms)
+{
+	return hx_syscall(HX_SYS_steelctl, HX_STEEL_FPS_LIMIT, 0, ms);
+}
+
+/* kernel networking & Wi-Fi */
+static inline long hx_net_call(unsigned int op, struct hix_net_req *req)
+{
+	req->abi = HIX_NET_ABI;
+	return hx_syscall(HX_SYS_net, (long)op, (long)req, 0);
+}
+
+static inline long hx_wifi_connect(const struct hix_wifi_cfg *cfg)
+{
+	struct hix_net_req r;
+
+	memset(&r, 0, sizeof(r));
+	r.buf = (void *)cfg;
+	r.len = sizeof(*cfg);
+	return hx_net_call(HIX_NET_OP_WIFI_CONNECT, &r);
+}
+
+static inline long hx_wifi_disconnect(void)
+{
+	struct hix_net_req r;
+
+	memset(&r, 0, sizeof(r));
+	return hx_net_call(HIX_NET_OP_WIFI_DISCONNECT, &r);
+}
+
+static inline long hx_wifi_status(struct hix_wifi_cfg *out)
+{
+	struct hix_net_req r;
+
+	memset(&r, 0, sizeof(r));
+	r.buf = out;
+	r.len = sizeof(*out);
+	return hx_net_call(HIX_NET_OP_WIFI_STATUS, &r);
+}
+
+static inline long hx_net_send(const void *data, hx_size len)
+{
+	struct hix_net_req r;
+
+	memset(&r, 0, sizeof(r));
+	r.buf = (void *)data;
+	r.len = len;
+	return hx_net_call(HIX_NET_OP_SEND, &r);
+}
+
+static inline long hx_net_recv(void *buf, hx_size len)
+{
+	struct hix_net_req r;
+
+	memset(&r, 0, sizeof(r));
+	r.buf = buf;
+	r.len = len;
+	return hx_net_call(HIX_NET_OP_RECV, &r);
+}
 
 #endif /* HIX_SDK_H */

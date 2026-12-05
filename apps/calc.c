@@ -253,7 +253,7 @@ static void calc_open(struct win *w, const char *arg)
 static void calc_paint(struct win *w, struct steel_surface *c)
 {
 	struct calc *k = DESK_PRIV(w, struct calc);
-	const u8 gray = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 gray = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	char text[24];
 	int r, col, len;
 
@@ -271,7 +271,7 @@ static void calc_paint(struct win *w, struct steel_surface *c)
 			int by = BTN_Y + r * BTN_STEP_Y;
 			int ll = (int)strlen(label);
 			u8 attr = (col == 3 || r == 0) ?
-				  STEEL_ATTR(STEEL_RED, STEEL_WHITE) : A_WIN;
+				  STEEL_ATTR(STEEL_RED, STEEL_BLACK) : A_WIN;
 
 			steel_rect(c, bx, by, BTN_W - 1, 1, ' ', attr);
 			steel_puts(c, bx + (BTN_W - 1 - ll) / 2, by, label, attr);
@@ -319,8 +319,7 @@ const struct app app_calc = {
 	.name = "calc",
 	.title = "Calculator",
 	.icon = { "\xDA\xC4\xC4\xC4\xC4\xBF", "\xB3+-*/\xB3" },
-	.icon_attr = { STEEL_ATTR(STEEL_BLACK, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_RED, STEEL_WHITE) },
+	.icon_attr = { A_WIN, STEEL_ATTR(STEEL_RED, STEEL_BLACK) },
 	.cw = 26, .ch = 12,
 	.flags = APP_SINGLE,
 	.open = calc_open,

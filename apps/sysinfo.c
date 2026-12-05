@@ -22,7 +22,7 @@ static void gauge(struct steel_surface *c, int x, int y, int w,
 {
 	int fill = total ? (int)(used * (unsigned long)w / total) : 0;
 
-	steel_rect(c, x, y, w, 1, 0xB0, STEEL_ATTR(STEEL_DGRAY, STEEL_WHITE));
+	steel_rect(c, x, y, w, 1, 0xB0, STEEL_ATTR(STEEL_DGRAY, STEEL_BLACK));
 	steel_rect(c, x, y, min(fill, w), 1, 0xDB, attr);
 }
 
@@ -36,7 +36,7 @@ static void si_paint(struct win *w, struct steel_surface *c)
 
 	(void)w;
 	steel_puts(c, 2, y++, "hix " HIX_RELEASE "  (" HIX_EXPAND ")",
-		   STEEL_ATTR(STEEL_BLUE, STEEL_WHITE));
+		   STEEL_ATTR(STEEL_BLUE, STEEL_BLACK));
 	steel_puts(c, 2, y++, "kernel: " HIX_NAME "  core: " AETHER_NAME
 		   "  process: " QUBIX_NAME "  graphics: " STEEL_NAME, A_WIN);
 	y++;
@@ -52,7 +52,7 @@ static void si_paint(struct win *w, struct steel_surface *c)
 		 freem);
 	steel_puts(c, 2, y++, buf, A_WIN);
 	gauge(c, 2, y++, c->w - 4, total - freem, total,
-	      STEEL_ATTR(STEEL_BLUE, STEEL_WHITE));
+	      STEEL_ATTR(STEEL_BLUE, STEEL_BLACK));
 	snprintf(buf, sizeof(buf), "%lu%% used", total ? (total - freem) * 100 / total : 0);
 	steel_puts(c, 2, y++, buf, A_DIM);
 }
@@ -61,8 +61,8 @@ const struct app app_sysinfo = {
 	.name = "sysinfo",
 	.title = "System Info",
 	.icon = { "\xDA\xC4\xC4\xC4\xC4\xBF", "\xC0\xC4 i \xC4\xD9" },
-	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_WHITE),
-		       STEEL_ATTR(STEEL_BLUE, STEEL_WHITE) },
+	.icon_attr = { STEEL_ATTR(STEEL_BLUE, STEEL_BLACK),
+		       STEEL_ATTR(STEEL_BLUE, STEEL_BLACK) },
 	.cw = 58, .ch = 12,
 	.flags = APP_SINGLE,
 	.tick_ms = 1000,

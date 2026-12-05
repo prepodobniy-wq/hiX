@@ -206,7 +206,7 @@ static void bricks_paint(struct win *w, struct steel_surface *c)
 	struct tw *tw = DESK_PRIV(w, struct tw);
 	const struct bricks *t = &tw->g;
 	const u8 well = STEEL_ATTR(STEEL_DGRAY, STEEL_BLACK);
-	const u8 panel = STEEL_ATTR(STEEL_BLACK, STEEL_LGRAY);
+	const u8 panel = STEEL_ATTR(STEEL_LGRAY, STEEL_BLACK);
 	char buf[24];
 	int x, y, r, k;
 

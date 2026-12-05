@@ -6,30 +6,27 @@
 #   make run          boot the kernel in QEMU (no GRUB needed: -kernel)
 #   make run-iso      boot the GRUB rescue ISO in QEMU
 #   make run-serial   like run, with the serial console on your terminal
+#   make demo         boot QEMU with a demo HIXFS disk
+#   make run-qemu     same unified runner, with optional --add game.elf:name
 #   make test         host-side unit tests (pmm, heap, ipc, vfs, steel, ...)
 #   make check        style check + Multiboot header check
 #   make shots        render the desktop frames to build/shots/*.png
-#   make shots-check  compare the frames with tools/shotsum/golden.txt (Rust)
 #   make strict       build with -Werror
-#   make rust-sysroot fetch the i386 Rust core on Debian/Ubuntu (no root)
-#   make rust         build rust/hix-core and link it into the kernel
-#   make rust-test    host unit tests for the Rust crate (cargo)
-#   make crypto-test  Python-generated vectors vs the Rust C ABI
 #   make config       show config/hix.conf (splash, quiet, screensaver)
 #   make version      print the release version from include/hix/version.h
-#   make verify       host tests, style, multiboot, Rust, crypto, frames
+#   make verify       host tests, style, multiboot, crypto, frames
 #   make smoke        boot in QEMU and check the shell over COM1
 #   make gfxcheck     boot in QEMU -vga std/vmware/cirrus and check the pixels
-#   make release      strict Rust build + verify + smoke + release package
+#   make dosprobe     inspect a DOS COM/MZ image without executing it
+#   make hixfs-check  validate a persistent disk and list stored archives
+#   make release      strict C build + verify + smoke + release package
 #   make help         this list
 #
 # Boot experience: config/hix.conf, scripts/hixctl (bash), docs/BOOT.md.
-# Variables: V=1 verbose, CROSS_COMPILE=i686-elf- to use a cross toolchain,
-#            RUST=auto|1|0 (default auto), RUST_SYSROOT=/path/to/sysroot.
+# Variable: V=1 verbose, CROSS_COMPILE=i686-elf- to use a cross toolchain.
 
 CROSS_COMPILE ?=
 CC	:= $(CROSS_COMPILE)gcc
-CXX	:= $(CROSS_COMPILE)g++
 LD	:= $(CROSS_COMPILE)ld
 NASM	:= nasm
 QEMU	?= qemu-system-i386
@@ -58,50 +55,11 @@ CFLAGS	:= -m32 -march=i686 -std=gnu11 -O2 -g \
 	   -mno-sse -mno-mmx -mno-sse2 -mno-80387 -mno-red-zone \
 	   $(WARN) -Iinclude -I$(BUILD) -MMD -MP
 
-# C++ is for the layers above the kernel proper (hix itself stays C): no
-# exceptions, no RTTI, no standard library, so it needs nothing but lib/cxxrt.c
-CXXFLAGS := -m32 -march=i686 -std=gnu++17 -O2 -g \
-	   -ffreestanding -fno-builtin -nostdinc++ \
-	   -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
-	   -fno-stack-protector -fno-pic -fno-pie -fcf-protection=none \
-	   -fno-asynchronous-unwind-tables -fno-omit-frame-pointer \
-	   -fno-tree-loop-distribute-patterns \
-	   -mno-sse -mno-mmx -mno-sse2 -mno-80387 -mno-red-zone \
-	   $(WARN) -Iinclude -I$(BUILD) -MMD -MP
-
 NASMFLAGS := -f elf32 -g -F dwarf -I$(BUILD)/user/
 
 LDFLAGS	:= -m elf_i386 -T linker.ld -nostdlib -z noexecstack \
 	   --build-id=none --gc-sections \
 	   $(shell $(LD) --help 2>/dev/null | grep -q no-warn-rwx && echo --no-warn-rwx-segments)
-
-# --- Rust in the kernel -------------------------------------------------
-#
-# The module is optional: a machine without an i686 Rust core still builds a
-# kernel, but SYS_crypto returns -ENOSYS. RUST=1 makes a missing toolchain a
-# hard error; `make rust-sysroot` prepares a local one on Debian/Ubuntu.
-
-RUST		?= auto
-RUST_SYSROOT	?=
-export RUST_SYSROOT
-
-ifeq ($(RUST),0)
-RUST_AVAILABLE	:=
-else
-RUST_AVAILABLE	:= $(shell scripts/rust-available.sh >/dev/null 2>&1 && echo 1)
-endif
-
-ifeq ($(RUST),1)
-ifeq ($(RUST_AVAILABLE),)
-$(error Rust requested, but no i686 core is available; run 'make rust-sysroot' or set RUST_SYSROOT)
-endif
-endif
-
-ifeq ($(RUST_AVAILABLE),1)
-CFLAGS		+= -DHIX_HAVE_RUST=1
-CXXFLAGS	+= -DHIX_HAVE_RUST=1
-RUST_ARCHIVE	:= $(BUILD)/rust/libhix_rust.a
-endif
 
 # --- build-time configuration ------------------------------------------
 #
@@ -115,34 +73,23 @@ CONFIG_H	:= $(BUILD)/hixconfig.h
 
 $(CONFIG_H): $(CONFIG) scripts/hixctl
 	@echo "  CONF    $@"
-	$(Q)scripts/hixctl gen-config $(CONFIG) $@
+	$(Q)bash scripts/hixctl gen-config $(CONFIG) $@
 
 # --- sources ------------------------------------------------------------
 
 C_SRCS	:= $(wildcard arch/x86/*.c kernel/*.c aether/*.c qubix/*.c \
-		      steel/*.c drivers/*.c lib/*.c apps/*.c)
-CXX_SRCS := $(wildcard apps/*.cpp lib/*.cpp steel/*.cpp qubix/*.cpp gantry/*.cpp gantry/tweaks/*.cpp)
+		      steel/*.c drivers/*.c lib/*.c apps/*.c gantry/*.c \
+		      gantry/tweaks/*.c)
 ASM_SRCS := $(wildcard arch/x86/*.asm)
-OBJS	:= $(addprefix $(BUILD)/,$(C_SRCS:.c=.o) $(CXX_SRCS:.cpp=.o) \
+OBJS	:= $(addprefix $(BUILD)/,$(C_SRCS:.c=.o) \
 			 $(ASM_SRCS:.asm=.asm.o))
 DEPS	:= $(OBJS:.o=.d)
-OBJS	+= $(RUST_ARCHIVE)
 
-# RUST=0/1 changes HIX_HAVE_RUST in CFLAGS, which make does not track. Keep a
-# stamp so qubix/crypto.o is rebuilt when the Rust mode flips.
-RUST_STATE	:= $(BUILD)/rust-state
-RUST_MODE	:= $(if $(RUST_AVAILABLE),1,0)
-$(shell mkdir -p $(BUILD); \
-	if [ ! -f $(RUST_STATE) ] || \
-	   [ "$$(cat $(RUST_STATE) 2>/dev/null)" != "$(RUST_MODE)" ]; then \
-		echo $(RUST_MODE) > $(RUST_STATE); \
-	fi)
 
 # --- targets ------------------------------------------------------------
 
-.PHONY: all kernel iso run run-iso run-serial debug test check strict shots \
-	clean distclean help shots shots-check shots-golden config version \
-	verify smoke release rust rust-test rust-sysroot crypto-test
+.PHONY: all kernel iso run run-iso run-serial demo run-qemu debug test check strict shots \
+	clean distclean help config version verify smoke dosprobe hixfs-check release
 .DEFAULT_GOAL := all
 
 all: kernel
@@ -165,28 +112,13 @@ $(BUILD)/%.o: %.c | $(CONFIG_H)
 	@mkdir -p $(dir $@)
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
-# HIX_HAVE_RUST is a CFLAGS define, invisible to make's dependency graph.
-$(BUILD)/qubix/crypto.o: $(RUST_STATE)
-
-$(BUILD)/%.o: %.cpp | $(CONFIG_H)
-	@echo "  CXX     $<"
-	@mkdir -p $(dir $@)
-	$(Q)$(CXX) $(CXXFLAGS) -c $< -o $@
-
 $(BUILD)/%.asm.o: %.asm
 	@echo "  NASM    $<"
 	@mkdir -p $(dir $@)
 	$(Q)$(NASM) $(NASMFLAGS) $< -o $@
 
-$(BUILD)/rust/libhix_rust.a: rust/hix-core/src/lib.rs \
-		$(wildcard rust/hix-core/src/*.rs) rust/hix-core/Cargo.toml \
-		scripts/rust-common.sh scripts/rust-build.sh
-	@echo "  RUST    $@"
-	@mkdir -p $(dir $@)
-	$(Q)scripts/rust-build.sh $@
-
 # ring 3 demo programs: flat ELF images built by nasm, embedded by ublob.asm
-USER_ELFS := $(addprefix $(BUILD)/user/,hello.elf fault.elf probe.elf)
+USER_ELFS := $(addprefix $(BUILD)/user/,hello.elf fault.elf probe.elf treeguard.elf)
 
 $(BUILD)/user/%.elf: user/%.asm user/elfhdr.inc
 	@echo "  NASM    $<"
@@ -194,8 +126,8 @@ $(BUILD)/user/%.elf: user/%.asm user/elfhdr.inc
 	$(Q)$(NASM) -f bin -I. $< -o $@
 
 # SDK programs (user/apps) and the initfs archive that is unpacked into /bin
-$(BUILD)/user/initfs.bin: $(wildcard user/apps/*.c user/sdk/*) scripts/mkapps.py \
-		include/hix/kitabi.h include/hix/cryptoabi.h
+$(BUILD)/user/initfs.bin: $(wildcard user/apps/*.c user/sdk/*) user/demo.hix scripts/mkapps.py \
+		include/hix/kitabi.h include/hix/cryptoabi.h include/hix/netabi.h
 	@echo "  MKAPPS  $@"
 	@mkdir -p $(dir $@)
 	$(Q)python3 scripts/mkapps.py $(BUILD)/user $(CC) 2>&1 | grep -v "RWX permissions" || true
@@ -214,12 +146,21 @@ $(BUILD)/hix.iso: $(BUILD)/hix.elf iso/boot/grub/grub.cfg
 	     grub2-mkrescue -o $@ $(BUILD)/isoroot) >/dev/null 2>&1
 
 QEMU_FLAGS := -m 128M
+ifneq ($(strip $(QEMU_DISK)),)
+QEMU_FLAGS += -drive file=$(QEMU_DISK),format=raw,if=ide
+endif
 
 run: kernel
 	$(QEMU) $(QEMU_FLAGS) -kernel $(BUILD)/hix.elf
 
 run-serial: kernel
 	$(QEMU) $(QEMU_FLAGS) -kernel $(BUILD)/hix.elf -serial stdio
+
+demo: kernel
+	@scripts/run_qemu --no-build
+
+run-qemu:
+	@scripts/run_qemu
 
 run-iso: iso
 	$(QEMU) $(QEMU_FLAGS) -cdrom $(BUILD)/hix.iso
@@ -235,7 +176,7 @@ test:
 	$(MAKE) -C tests run
 
 config:
-	@scripts/hixctl show
+	@bash scripts/hixctl show
 
 version:
 	@echo $(VERSION)
@@ -245,13 +186,18 @@ version:
 verify:
 	$(MAKE) --no-print-directory check
 	$(MAKE) --no-print-directory test
-	$(MAKE) --no-print-directory rust-test
-	$(MAKE) --no-print-directory crypto-test
-	$(MAKE) --no-print-directory shots-check
 	@echo "verify: all checks passed"
 
 smoke: kernel
 	@python3 scripts/smoke.py
+
+dosprobe:
+	@test -n "$(IMAGE)" || { echo "usage: make dosprobe IMAGE=path/to/game.exe" >&2; exit 2; }
+	@python3 scripts/dosprobe.py "$(IMAGE)"
+
+hixfs-check:
+	@test -n "$(IMAGE)" || { echo "usage: make hixfs-check IMAGE=build/hix-demo.img" >&2; exit 2; }
+	@python3 scripts/hixfs-check.py "$(IMAGE)"
 
 # The three adapters hix knows: Bochs VBE, VMware SVGA II and the VGA text
 # fallback. Each boot opens desk and checks the actual QEMU console.
@@ -270,22 +216,6 @@ check: kernel
 	@scripts/check-style.sh
 	@python3 scripts/check-multiboot.py $(BUILD)/hix.elf
 
-# The Rust crate has its own host tests (x86_64, no toolchain target needed).
-rust-test:
-	cargo test --offline --manifest-path rust/hix-core/Cargo.toml --lib
-
-rust-sysroot:
-	@scripts/get-rust-i386.sh
-
-rust:
-	@rm -f $(BUILD)/rust/libhix_rust.a
-	@$(MAKE) --no-print-directory RUST=1 $(BUILD)/rust/libhix_rust.a
-
-# Python generates random vectors, then compiles the Rust C ABI on the host.
-crypto-test:
-	python3 scripts/crypto_check.py
-
-# The Rust tool in tools/shotsum hashes the rendered frames. Needs cargo.
 PPMDIR := $(BUILD)/ppm
 define render_ppm
 	$(Q)rm -rf $(PPMDIR) && mkdir -p $(PPMDIR)
@@ -293,18 +223,8 @@ define render_ppm
 	$(Q)DESK_SHOTS=$(abspath $(PPMDIR)) tests/build/test_desk >/dev/null
 endef
 
-shots-check:
-	$(render_ppm)
-	$(Q)cargo run -q --release --offline --manifest-path tools/shotsum/Cargo.toml -- \
-		$(PPMDIR) --check tools/shotsum/golden.txt
-
-shots-golden:
-	$(render_ppm)
-	$(Q)cargo run -q --release --offline --manifest-path tools/shotsum/Cargo.toml -- \
-		$(PPMDIR) --write tools/shotsum/golden.txt
-
 clean:
-	rm -rf $(BUILD) tools/shotsum/target rust/hix-core/target
+	rm -rf $(BUILD)
 	$(MAKE) -C tests clean
 
 distclean: clean

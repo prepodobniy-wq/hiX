@@ -1,4 +1,4 @@
-# SDK and Kit (1.0.0)
+# SDK and Kit (1.0.3)
 
 Ring 3 programs are written in C without libc. Everything needed is in
 `user/sdk/`:
@@ -6,6 +6,8 @@ Ring 3 programs are written in C without libc. Everything needed is in
 - `hix.h` — system calls (`hx_write`, `hx_read`, `hx_getpid`, `hx_exit`),
   strings, `hx_printf` (`%s %c %d %u %x %%`, width, `0` and `-` flags) and Kit
   calls;
+- `gfx.h` — the minimal pixel client ABI: grab/release, display geometry,
+  ARGB32 client surfaces, dirty updates and input events;
 - `libhix.c` — the implementation, `crt0.c` — the entry point (`_start` calls
   `main(void)`, the return code becomes the exit status).
 
@@ -31,17 +33,20 @@ kernel copies it and validates pointers against the process address space.
 | `kit.prop` | property tree; everything is readable, only `user.*` keys are writable |
 | `kit.notify` | event topic counters; only `user.*` can be published |
 
-The kernel and drivers use the same Gantry in C++: `Services::publish`,
-`Notifier` (kernel subscribers, events `proc.spawn`, `proc.exit`,
+The kernel and drivers use the same Gantry C API: `gantry_services_publish`,
+`gantry_notifier` (kernel subscribers, events `proc.spawn`, `proc.exit`,
 `gantry.kits`), `Properties`.
 
 ## Ring 3 system calls
 
 Allowed: `exit`, `read`, `write`, `open`, `close`, `lseek`, `mkdir`, `unlink`,
 `getdirentries`, `gettimeofday`, `wait4`, `posix_spawn`, `kill`,
-`sysctlbyname`, sleep and `yield`, as well as `SYS_gantry` and `SYS_crypto`
-(601). Every pointer goes through `user_ok`/`copy_str` against the process
-address space. Closed: graphics (`steelctl`), IPC ports, `ioctl`, `reboot`.
+`sysctlbyname`, sleep and `yield`, as well as `SYS_gantry`, `SYS_crypto`
+(601), and the checked graphics operations in `gfx.h`. Every pointer goes
+through `user_ok`/`copy_str` against the process address space. Graphics
+ownership is exclusive: a program must grab the display, register a bounded
+ARGB32 surface, mark it dirty, then clear it and release the display.
+IPC ports, `ioctl` and `reboot` remain closed.
 In libhix they correspond to `hx_open`, `hx_readdir`, `hx_spawn`, `hx_wait`,
 `hx_sleep_ms`, `hx_time`, `hx_sysctl`, `hx_read_file`, `hx_write_file` and
 others.
@@ -62,7 +67,7 @@ SDK:
 are described in [docs/CRYPTO.md](CRYPTO.md). The key (32 bytes), nonce (12)
 and tag (16) are passed every time; the kernel copies the buffers, validates
 pointers and wipes the keys after the call. Errors: `-EINVAL`, `-EFAULT`,
-`-ENOMEM`, `-ENOSYS` (kernel without Rust), `-EBADMSG` (bad tag). An example is
+`-ENOMEM`, `-EBADMSG` (bad tag). An example is
 `user/apps/cryptotest.c`; it is also a template for verifying another team's
 cipher.
 
@@ -70,8 +75,8 @@ cipher.
 
 - No access rights or users: any program can create and delete files and
   toggle tweaks.
-- There is no graphical application outside the kernel yet: a safe window
-  surface call is needed.
+- `user/apps/gfxdemo.c` is the first graphical USDK sample; a full window
+  toolkit and compositor policy remain outside this ABI.
 - Everything is verified on the host (building with a real compiler, ELF
   parsing, argv layout, initfs unpacking, Gantry tests); in QEMU the smoke test
   runs `kitinfo`, `lsbin`, `fstest` and `cryptotest`. The full set of desktop

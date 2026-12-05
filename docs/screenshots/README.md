@@ -1,6 +1,6 @@
 # Screenshots
 
-The frames correspond to 1.0.0, are used in the README and are included in the
+The frames correspond to the 1.0.3 UI, are used in the README and are included in the
 release package.
 
 | File | Source |
@@ -14,7 +14,7 @@ release package.
 Refresh after changing the UI:
 
     make
-    python3 scripts/smoke.py --require-rust   # splash.ppm and shell.ppm
+    python3 scripts/smoke.py                 # splash.ppm and shell.ppm
     make shots                                # desktop frames (requires Pillow)
     convert build/smoke/shots/splash.ppm docs/screenshots/splash.png
     convert build/smoke/shots/shell.ppm docs/screenshots/shell.png
@@ -25,6 +25,5 @@ Pillow itself, so for desktop frames alone you can run
 `screensaver-clock.png` frame is captured manually with the same technique via
 the QEMU monitor (`screendump`).
 
-`make shots-check` compares the pixel frames with `tools/shotsum/golden.txt`;
-if the appearance changed intentionally, refresh the baseline with
-`make shots-golden`.
+The generated frames are checked by the host desktop tests; refresh the PNG
+files when the appearance changes intentionally.

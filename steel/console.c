@@ -25,6 +25,8 @@ static struct steel_surface screen, view;
 
 static int cur_x, cur_y;
 static u8 cur_attr = DEFAULT_ATTR;
+static int saved_x, saved_y;
+static u8 saved_attr;
 static int hist_count;			/* valid lines in the ring */
 static int hist_head;			/* next slot to write */
 static int view_back;			/* lines scrolled back, 0 = live */
@@ -189,6 +191,16 @@ static void feed(char c)
 			state = ST_CSI;
 			csi_nargs = 0;
 			memset(csi_args, 0, sizeof(csi_args));
+		} else if (c == '7') {
+			saved_x = cur_x;
+			saved_y = cur_y;
+			saved_attr = cur_attr;
+			state = ST_NORMAL;
+		} else if (c == '8') {
+			cur_x = saved_x;
+			cur_y = saved_y;
+			cur_attr = saved_attr;
+			state = ST_NORMAL;
 		} else {
 			state = ST_NORMAL;
 		}

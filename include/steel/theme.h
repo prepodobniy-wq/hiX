@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * steel theme: the Argent look of the pixel desktop.
+ * steel theme: the Graphite Workstation look of the pixel desktop.
  *
  * The desktop still speaks in cells. A cell may carry a role (see
  * steel/steel.h): "I am a piece of a window title", "I am part of a button".
- * The pixel display hands such cells to the theme (steel/theme.cpp, C++),
+ * The pixel display hands such cells to the theme (steel/theme.c),
  * which draws bevels, pinstripes, rounded buttons, shadows and icons instead
  * of a character. A text display ignores roles and shows the character.
  *

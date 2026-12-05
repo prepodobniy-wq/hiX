@@ -6,7 +6,7 @@ The 16550 driver mirrors the qubix tty to the serial port, so this script can
 wait for the prompt, type commands and assert their output without a display.
 It is the `make smoke` target and the last gate before a release package.
 
-Usage: scripts/smoke.py [--elf build/hix.elf] [--require-rust]
+Usage: scripts/smoke.py [--elf build/hix.elf]
                         [--append "hix.quiet=0"] [--no-shots]
 """
 import argparse
@@ -21,7 +21,7 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROMPT = "hix:/#"
+PROMPT = "hix:/$"
 
 
 class SmokeError(RuntimeError):
@@ -218,8 +218,6 @@ def fail(message, transcript=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--elf", default=os.path.join(ROOT, "build", "hix.elf"))
-    parser.add_argument("--require-rust", action="store_true",
-                        help="fail when the kernel was built without Rust crypto")
     parser.add_argument("--append", default="",
                         help="Multiboot command line passed to the kernel")
     parser.add_argument("--no-shots", action="store_true")
@@ -278,21 +276,15 @@ def main():
         run(serial, "uname -a", ["hix " + version], timeout=10)
         print("  ok  uname reports hix " + version)
 
-        crypto_text = run(serial, "crypto", ["crypto:"], timeout=25)
-        crypto_ok = "self-test ok" in crypto_text
-        if not crypto_ok:
-            if args.require_rust:
-                fail("crypto self-test did not pass", crypto_text)
-            if "not built" not in crypto_text:
-                fail("unexpected crypto output", crypto_text)
+        crypto_text = run(serial, "crypto",
+                          ["crypto: ChaCha20-Poly1305 self-test ok"],
+                          timeout=25)
+        crypto_ok = True
         print("  ok  crypto")
 
         # Wait for the output, not for the prompt: the echoed command line
-        # already contains "hix:/#" and would make wait_for() return at once.
-        expect = ["selftest ok"] if crypto_ok else ["unavailable"]
-        text = run(serial, "sysctl hix.crypto", expect, timeout=10)
-        if args.require_rust and "selftest ok" not in text:
-            fail("kernel has no working Rust crypto", text)
+        # already contains "hix:/$" and would make wait_for() return at once.
+        text = run(serial, "sysctl hix.crypto", ["selftest ok"], timeout=10)
         print("  ok  sysctl hix.crypto")
 
         run(serial, "progs", ["splash", "screensaver", "init"], timeout=10)

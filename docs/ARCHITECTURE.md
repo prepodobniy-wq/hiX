@@ -9,7 +9,7 @@
     +--------------------------------------------------------------+
     |  hix core: boot, GDT/TSS/IDT/PIC, traps, printk, panic       |
     +--------------------------------------------------------------+
-    |  rust/hix-core: ChaCha20-Poly1305 via SYS_crypto (optional)  |
+    |  lib: C ChaCha20-Poly1305 via SYS_crypto                      |
     +--------------------------------------------------------------+
 
 ## Boot (`kernel/main.c`)
@@ -44,6 +44,19 @@ through `libq`/`int 0x80`.
 - **ipc** — ports with SEND/RECEIVE rights, names with a "generation", messages
   with a reply port, timeouts, a bootstrap name service (`hix.upper` in the
   demo).
+
+## Storage
+
+The persistent-storage foundation is a polling ATA PIO driver
+(`drivers/ata.c`). It exposes sector-sized C operations through
+`include/hix/ata.h`, uses x86 port I/O helpers from `include/asm/io.h`, and is
+safe to probe without a disk. `qubix/persistfs.c` validates two metadata copies of the small HIXFS v3 format,
+imports bounded files into `/games`, and commits guest changes through a
+prepared journal. Payload blocks are written first; recovery validates their
+hashes before promoting the journal metadata. The host tool
+`scripts/mkfs.py` creates the image; `uexec` then launches a selected file as
+a ring 3 ELF. The shell's `install` command copies a bundled ELF into this
+persistent store.
 
 ## qubix
 
@@ -88,7 +101,7 @@ and the background under it is not redrawn; on release the window snaps to the
 nearest cells. The cursor does not save the background under itself; it is
 composited on top on every `flush`.
 
-**Panels** (`steel/panel.cpp`, `include/steel/panel.h`): a 960x700 grid sits in
+**Panels** (`steel/panel.c`, `include/steel/panel.h`): a 960x700 grid sits in
 a 1024x768 screen at y=24, so there is a 24 px strip above and 44 px below.
 These are panels, and they are not made of cells: desk describes them with a
 `steel_panel` structure (menus, clock, window buttons), `STEEL_CTL_PANEL` passes
@@ -112,42 +125,36 @@ window button on the bottom panel raises, minimizes or restores a window.
 
 ## Gantry
 
-The common name of the platform above all kernels (in role, like Darwin over
-XNU; the driver model is like IOKit). It is written in C++ (`gantry/`,
-`include/gantry/gantry.h`); the pure C kernel knows nothing about it:
+The common name of the platform above all kernels. It is written in C
+(`gantry/`, `include/gantry/gantry.h`); the kernel calls it through a small
+explicit C registry:
 `kernel/main.c` calls `gantry_boot()` once.
 
 - **Registry** — a tree of `Node` (name, class, up to 8 properties, children):
   Root → hix, drivers (one node per C driver), pci0 (bus devices).
   `sysctl hix.registry`, shell command `registry`.
-- **Drivers** — `Driver` classes (`probe` gives a score, `start` starts);
-  `GANTRY_DRIVER(Class, "ProviderClass")` registers a factory. For each node
-  the driver with the best score wins and becomes its child node. Built in are
+- **Drivers** — static driver records (`probe` gives a score, `start` starts);
+  `GANTRY_DRIVER` records are collected in a C table. For each node the driver
+  with the best score wins and becomes its child node. Built in are
   `GenericPCI` (fallback, determines the device type), `BochsDisplay`
   (1234:1111) and `VMwareDisplay` (15ad:0405).
 - So far this is description and matching: the C drivers themselves
   (`drivers/`) work as before and move under Gantry gradually. Kit — the SDK
   for user programs — will be built on the same classes.
 
-## Rust in the kernel (optional)
+## C cryptography
 
-`rust/hix-core` is a `no_std` staticlib for `i686-unknown-linux-gnu`, built with
-stable rustc and linked into `build/hix.elf`. It does not call Linux and does
-not allocate; the `hix_rust_*` ABI accepts only buffers already copied by the
-kernel. The module currently implements ChaCha20-Poly1305 (RFC 8439).
-`SYS_crypto` (601) is the only entry point; `qubix/crypto.c` validates ring 3
-pointers, copies data into the kernel and wipes keys. Without i686-core the
-kernel still builds, but the call returns `-ENOSYS`. Details and how to replace
-the cipher are in [docs/CRYPTO.md](CRYPTO.md).
+`lib/chacha20_poly1305.c` implements ChaCha20-Poly1305 (RFC 8439) in freestanding
+C. `qubix/crypto.c` is the trust boundary for `SYS_crypto` (601): it validates
+ring 3 pointers, copies buffers into the kernel and wipes key material.
 
 ## Languages
 
-hix, the aether kernel and drivers are C. For the layers above there is C++
-without a runtime (`lib/cxxrt.c`, `lib/new.cpp`, `.init_array` section in
-`linker.ld`). Rust is optional and lives behind the C ABI; Python is a host tool
-(generators, vectors in `scripts/crypto_check.py`) and does not enter ring 0.
+hix, aether, qubix, steel and Gantry are C. Basic x86 assembly is limited to
+the low-level context-switch and boot entry files in `arch/x86/`; Python stays
+outside the kernel for generators, checks and QEMU automation.
 
-## Next (after 1.0.0)
+## Next (after 1.0.3)
 
 Disk filesystem and installation to disk, SMP, a safe window API for ring 3,
 the framebuffer from GRUB as a fallback for pixel mode, and a layer compositor
