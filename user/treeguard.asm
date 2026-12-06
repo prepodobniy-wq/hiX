@@ -50,9 +50,9 @@ _start:
 	mov	eax, SYS_read
 	xor	ebx, ebx
 	mov	ecx, key
-	mov	edx, 1
+	mov	edx, 4
 	int	0x80
-	cmp	eax, 1
+	cmp	eax, 4
 	jne	.advance
 	cmp	byte [key], 'q'
 	je	.quit
@@ -118,7 +118,7 @@ _start:
 	mov	eax, SYS_read
 	xor	ebx, ebx
 	mov	ecx, key
-	mov	edx, 1
+	mov	edx, 4
 	int	0x80
 
 .quit:
@@ -415,7 +415,7 @@ yellow: db 27, '[1;33m'
 yellow_len equ $ - yellow
 white: db 27, '[1;37m'
 white_len equ $ - white
-key: times 1 db 0
+key: times 4 db 0
 char: times 1 db 0
 guard_x: dd 39
 goblin_x: dd 12
