@@ -1,6 +1,6 @@
 ![hiX Special Edition](docs/screenshots/readme-banners/hix-special-holiday.gif)
 
-# hix — hi is not unix
+# hix — hi is not unix (development has been postponed indefinitely)
 
 hix is a small educational i386 kernel written in freestanding C and basic
 x86 assembly. It combines aether tasks and memory management, qubix processes
